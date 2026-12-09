@@ -29,9 +29,9 @@ class PythonTests(unittest.TestCase):
     def test_absolute_relative_and_package_imports(self):
         root = make_repo({
             "app/__init__.py": "",
-            "app/main.py": "from app import util\nfrom .models import User\nimport app.db.conn\n",
+            "app/main.py": "from app import util\\nfrom .models import User\\nimport app.db.conn\\n",
             "app/util.py": "",
-            "app/models.py": "from . import util\n",
+            "app/models.py": "from . import util\\n",
             "app/db/__init__.py": "",
             "app/db/conn.py": "",
         })
@@ -42,7 +42,7 @@ class PythonTests(unittest.TestCase):
     def test_from_package_import_modules_does_not_link_init(self):
         root = make_repo({
             "pkg/__init__.py": "",
-            "pkg/a.py": "from . import b, c\n",
+            "pkg/a.py": "from . import b, c\\n",
             "pkg/b.py": "", "pkg/c.py": "",
         })
         got, _ = links(root)
@@ -50,8 +50,8 @@ class PythonTests(unittest.TestCase):
 
     def test_from_package_import_name_links_init(self):
         root = make_repo({
-            "pkg/__init__.py": "VALUE = 1\n",
-            "pkg/a.py": "from . import VALUE\n",
+            "pkg/__init__.py": "VALUE = 1\\n",
+            "pkg/a.py": "from . import VALUE\\n",
         })
         got, _ = links(root)
         self.assertEqual(got["pkg/a.py"], {"pkg/__init__.py"})
@@ -60,20 +60,20 @@ class PythonTests(unittest.TestCase):
         root = make_repo({
             "src/mylib/__init__.py": "",
             "src/mylib/core.py": "",
-            "tests/test_core.py": "from mylib import core\n",
+            "tests/test_core.py": "from mylib import core\\n",
         })
         got, _ = links(root)
         self.assertEqual(got["tests/test_core.py"], {"src/mylib/core.py"})
 
     def test_stdlib_names_do_not_match_local_files(self):
-        root = make_repo({"pkg/logging.py": "", "pkg/a.py": "import logging\nimport requests\n"})
+        root = make_repo({"pkg/logging.py": "", "pkg/a.py": "import logging\\nimport requests\\n"})
         got, result = links(root)
         self.assertEqual(got["pkg/a.py"], set())
         a = next(f for f in result.files if f.path == "pkg/a.py")
         self.assertEqual(a.externals, ["requests"])
 
     def test_syntax_error_falls_back_to_regex(self):
-        root = make_repo({"a.py": "def broken(:\nfrom b import x\n", "b.py": ""})
+        root = make_repo({"a.py": "def broken(:\\nfrom b import x\\n", "b.py": ""})
         got, _ = links(root)
         self.assertEqual(got["a.py"], {"b.py"})
 
@@ -86,9 +86,9 @@ class PythonTests(unittest.TestCase):
 class JavaScriptTests(unittest.TestCase):
     def test_specifier_extraction(self):
         text = (
-            "import a from './a';\nimport {\n  b,\n} from \"./b\";\nexport * from './c';\n"
-            "const d = require('./d');\nconst e = await import('./e');\nimport './side';\n"
-            "const msg = 'import x from nowhere';\n"
+            "import a from './a';\\nimport {\\n  b,\\n} from \\"./b\\";\\nexport * from './c';\\n"
+            "const d = require('./d');\\nconst e = await import('./e');\\nimport './side';\\n"
+            "const msg = 'import x from nowhere';\\n"
         )
         self.assertEqual(js_specs(text), ["./a", "./b", "./c", "./d", "./e", "./side"])
 
@@ -105,8 +105,8 @@ class JavaScriptTests(unittest.TestCase):
 
     def test_scan_js_repo(self):
         root = make_repo({
-            "index.js": "const a = require('./lib/a');\nconst x = require('express');\n",
-            "lib/a.js": "import b from './b';\n",
+            "index.js": "const a = require('./lib/a');\\nconst x = require('express');\\n",
+            "lib/a.js": "import b from './b';\\n",
             "lib/b.js": "",
         })
         got, result = links(root)
@@ -118,10 +118,10 @@ class JavaScriptTests(unittest.TestCase):
 class GoTests(unittest.TestCase):
     def test_module_imports(self):
         root = make_repo({
-            "go.mod": "module example.com/app\n\ngo 1.22\n",
-            "main.go": 'package main\n\nimport (\n\t"fmt"\n\t"example.com/app/store"\n\t"github.com/x/y/z"\n)\n',
-            "store/store.go": "package store\n",
-            "store/other.go": "package store\n",
+            "go.mod": "module example.com/app\\n\\ngo 1.22\\n",
+            "main.go": 'package main\\n\\nimport (\\n\\tfmt\\n\\t"example.com/app/store"\\n\\t"github.com/x/y/z"\\n)\\n',
+            "store/store.go": "package store\\n",
+            "store/other.go": "package store\\n",
         })
         got, result = links(root)
         self.assertEqual(got["main.go"], {"store/store.go"})
@@ -132,8 +132,8 @@ class GoTests(unittest.TestCase):
 class GraphTests(unittest.TestCase):
     def test_cycles_and_roles(self):
         root = make_repo({
-            "a.py": "import b\n", "b.py": "import c\n", "c.py": "import a\nimport leaf\n",
-            "leaf.py": "", "lonely.py": "", "main.py": "import a\n",
+            "a.py": "import b\\n", "b.py": "import c\\n", "c.py": "import a\\nimport leaf\\n",
+            "leaf.py": "", "lonely.py": "", "main.py": "import a\\n",
         })
         graph = build_graph(scan(root))
         by_path = {n["p"]: n for n in graph["nodes"]}
@@ -159,8 +159,8 @@ class GraphTests(unittest.TestCase):
 
     def test_vendored_code_is_not_a_starting_point(self):
         root = make_repo({
-            "_vendor/lib.py": "", "_vendor/a.py": "import lib\n", "_vendor/b.py": "import lib\n",
-            "app/core.py": "", "app/x.py": "from app import core\n",
+            "_vendor/lib.py": "", "_vendor/a.py": "import lib\\n", "_vendor/b.py": "import lib\\n",
+            "app/core.py": "", "app/x.py": "from app import core\\n",
         })
         graph = build_graph(scan(root))
         starts = [graph["nodes"][s["i"]]["p"] for s in graph["startHere"]]
@@ -168,7 +168,7 @@ class GraphTests(unittest.TestCase):
         self.assertTrue(all(not p.startswith("_vendor") for p in starts))
 
     def test_max_nodes_keeps_most_connected(self):
-        files = {f"m{i}.py": "import hub\n" for i in range(10)}
+        files = {f"m{i}.py": "import hub\\n" for i in range(10)}
         files["hub.py"] = ""
         files["alone.py"] = ""
         graph = build_graph(scan(make_repo(files)), max_nodes=5)
@@ -187,20 +187,25 @@ class GraphTests(unittest.TestCase):
 
 class RenderTests(unittest.TestCase):
     def test_html_is_self_contained_and_safe(self):
-        root = make_repo({"</script><b>.py": "", "ok.py": "import os\n"})
-        html_text = render_html(build_graph(scan(root)))
+        # Windows forbids characters such as "<" in filenames. Inject the hostile
+        # path into the graph payload instead of trying to create it on disk, so
+        # the HTML-escaping regression test remains portable across CI runners.
+        root = make_repo({"ok.py": "import os\\n"})
+        payload = build_graph(scan(root))
+        payload["nodes"][0]["p"] = "</script><b>.py"
+        html_text = render_html(payload)
         self.assertEqual(html_text.count("</script>"), 1)  # only the real closing tag
         self.assertNotIn("__ATLAS_DATA__", html_text)
         self.assertNotIn("__TITLE__", html_text)
-        self.assertNotRegex(html_text, r"(src|href)=[\"']https?://(?!github\.com)")
-        match = re.search(r"const D = (\{.*?\});\n\(function", html_text, re.S)
+        self.assertNotRegex(html_text, r"(src|href)=[\\"']https?://(?!github\\.com)")
+        match = re.search(r"const D = (\\{.*?\\});\\n\\(function", html_text, re.S)
         data = json.loads(match.group(1))
         self.assertIn("</script><b>.py", [n["p"] for n in data["nodes"]])
 
 
 class CliTests(unittest.TestCase):
     def test_writes_html_and_json(self):
-        root = make_repo({"a.py": "import b\n", "b.py": ""})
+        root = make_repo({"a.py": "import b\\n", "b.py": ""})
         out = os.path.join(tempfile.mkdtemp(), "map.html")
         js = os.path.join(os.path.dirname(out), "g.json")
         self.assertEqual(main([root, "-o", out, "--json", js, "-q"]), 0)
@@ -210,7 +215,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(json.load(fh)["summary"]["links"], 1)
 
     def test_fail_on_cycles(self):
-        root = make_repo({"a.py": "import b\n", "b.py": "import a\n"})
+        root = make_repo({"a.py": "import b\\n", "b.py": "import a\\n"})
         out = os.path.join(tempfile.mkdtemp(), "m.html")
         self.assertEqual(main([root, "-o", out, "-q"]), 0)
         self.assertEqual(main([root, "-o", out, "-q", "--fail-on-cycles"]), 1)
