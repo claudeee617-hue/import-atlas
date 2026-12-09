@@ -119,7 +119,7 @@ class GoTests(unittest.TestCase):
     def test_module_imports(self):
         root = make_repo({
             "go.mod": "module example.com/app\n\ngo 1.22\n",
-            "main.go": 'package main\n\nimport (\n\t"fmt"\n\t"example.com/app/store"\n\t"github.com/x/y/z"\n)\n',
+            "main.go": 'package main\n\nimport (\n\tfmt\n\t"example.com/app/store"\n\t"github.com/x/y/z"\n)\n',
             "store/store.go": "package store\n",
             "store/other.go": "package store\n",
         })
@@ -187,8 +187,13 @@ class GraphTests(unittest.TestCase):
 
 class RenderTests(unittest.TestCase):
     def test_html_is_self_contained_and_safe(self):
-        root = make_repo({"</script><b>.py": "", "ok.py": "import os\n"})
-        html_text = render_html(build_graph(scan(root)))
+        # Windows forbids characters such as "<" in filenames. Inject the hostile
+        # path into the graph payload instead of trying to create it on disk, so
+        # the HTML-escaping regression test remains portable across CI runners.
+        root = make_repo({"ok.py": "import os\n"})
+        payload = build_graph(scan(root))
+        payload["nodes"][0]["p"] = "</script><b>.py"
+        html_text = render_html(payload)
         self.assertEqual(html_text.count("</script>"), 1)  # only the real closing tag
         self.assertNotIn("__ATLAS_DATA__", html_text)
         self.assertNotIn("__TITLE__", html_text)
