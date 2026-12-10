@@ -52,11 +52,15 @@ def main(argv=None) -> int:
         return 2
     graph = build_graph(result, max_nodes=max(1, args.max_nodes))
 
-    with open(args.output, "w", encoding="utf-8") as fh:
-        fh.write(render_html(graph))
-    if args.json:
-        with open(args.json, "w", encoding="utf-8") as fh:
-            json.dump(graph, fh, indent=2)
+    try:
+        with open(args.output, "w", encoding="utf-8") as fh:
+            fh.write(render_html(graph))
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as fh:
+                json.dump(graph, fh, indent=2)
+    except OSError as exc:
+        print(f"error: cannot write {exc.filename}: {exc.strerror}", file=sys.stderr)
+        return 2
 
     s = graph["summary"]
     if not args.quiet:

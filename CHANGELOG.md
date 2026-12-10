@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0] - 2026-12-10
+
+First release on PyPI.
+
+### Fixed
+- Imports under `if TYPE_CHECKING:` and TypeScript `import type` are no longer reported as
+  circular imports. They are still drawn as links.
+- Commented-out imports in JavaScript/TypeScript are no longer counted.
+- An output path that cannot be written prints an error instead of a traceback.
+- Screenshots now load on the PyPI project page.
+
 ## [0.1.0] - 2026-11-07
 
 ### Added

@@ -121,7 +121,11 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
         in_adj[t].append(s)
 
     rank = pagerank(n, out_adj)
-    comps = [c for c in strongly_connected(n, out_adj) if len(c) > 1]
+    # type-only imports never run, so they cannot cause a circular import
+    runtime_adj = [
+        [j for j in out_adj[i] if files[j].path not in files[i].type_only] for i in range(n)
+    ]
+    comps = [c for c in strongly_connected(n, runtime_adj) if len(c) > 1]
     comps.sort(key=lambda c: (-len(c), min(files[i].path for i in c)))
     cycle_of = [-1] * n
     for ci, comp in enumerate(comps):

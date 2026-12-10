@@ -7,11 +7,11 @@ pip install import-atlas
 import-atlas . --open
 ```
 
-![import-atlas map of pip: 399 files, two big clusters](docs/overview.png)
+![import-atlas map of pip: 399 files, two big clusters](https://raw.githubusercontent.com/claudeee617-hue/import-atlas/main/docs/overview.png)
 
 *The map of [pip](https://github.com/pypa/pip) (399 files, 116k lines), generated in one second. Each dot is a file, size shows how much the rest of the code depends on it, colour is its folder.*
 
-![Click a file to see what it imports and what imports it](docs/selected.png)
+![Click a file to see what it imports and what imports it](https://raw.githubusercontent.com/claudeee617-hue/import-atlas/main/docs/selected.png)
 
 *Click a file and everything around it lights up: orange arrows go out to what it imports, blue arrows come in from what imports it.*
 
@@ -24,7 +24,7 @@ Every new developer asks the same thing: *"This repo has 400 files. Where do I s
 `ls` doesn't answer it. Reading `README` doesn't answer it. `import-atlas` does, by reading the real `import` statements and drawing what they say:
 
 - **Start here:** the files everything else depends on, and the entry points that reach the most code.
-- **Circular imports:** groups of files that import each other, ready to click through.
+- **Circular imports:** groups of files that import each other at runtime (type-only imports don't count), ready to click through.
 - **What depends on this?** Select any file to see exactly what it imports and what imports it, before you change it.
 - **Folders, roles and languages:** colour the map by folder, by role (entry point, hub, leaf...) or by language.
 
@@ -90,7 +90,7 @@ pip install -e .
 python -m unittest discover -s tests
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). New language support is the most welcome kind of PR.
+See [CONTRIBUTING.md](https://github.com/claudeee617-hue/import-atlas/blob/main/CONTRIBUTING.md). New language support is the most welcome kind of PR.
 
 ## License
 

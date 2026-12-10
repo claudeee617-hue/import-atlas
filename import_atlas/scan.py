@@ -57,6 +57,7 @@ class SourceFile:
     is_test: bool
     imports: list = field(default_factory=list)    # resolved paths inside the tree
     externals: list = field(default_factory=list)  # external package names
+    type_only: list = field(default_factory=list)  # imports only needed by type checkers
 
 
 @dataclass
@@ -92,26 +93,47 @@ _PY_FROM = re.compile(r"^[ \t]*from[ \t]+(\.*)([\w.]*)[ \t]+import[ \t]+([\w, *]
 _PY_IMPORT = re.compile(r"^[ \t]*import[ \t]+([\w., \t]+)", re.M)
 
 
+def _is_type_checking(test) -> bool:
+    """True for `TYPE_CHECKING` and `typing.TYPE_CHECKING`."""
+    name = getattr(test, "id", None) or getattr(test, "attr", None)
+    return name == "TYPE_CHECKING"
+
+
+def _walk_imports(tree):
+    """Yield (import node, is_type_only) for every import in the tree."""
+    stack = [(tree, False)]
+    while stack:
+        node, type_only = stack.pop()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            yield node, type_only
+        elif isinstance(node, ast.If) and _is_type_checking(node.test):
+            stack.extend((c, type_only) for c in reversed(node.orelse))
+            stack.extend((c, True) for c in reversed(node.body))
+        else:
+            stack.extend((c, type_only) for c in reversed(list(ast.iter_child_nodes(node))))
+
+
 def py_imports(text: str):
-    """Return a list of (level, module, names) tuples."""
+    """Return a list of (level, module, names, type_only) tuples."""
     out = []
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         for m in _PY_FROM.finditer(text):
             names = tuple(n.strip() for n in m.group(3).split(",") if n.strip())
-            out.append((len(m.group(1)), m.group(2), names))
+            out.append((len(m.group(1)), m.group(2), names, False))
         for m in _PY_IMPORT.finditer(text):
             for part in m.group(1).split(","):
                 mod = part.strip().split(" as ")[0].strip()
                 if mod:
-                    out.append((0, mod, ()))
+                    out.append((0, mod, (), False))
         return out
-    for node in ast.walk(tree):
+    for node, type_only in _walk_imports(tree):
         if isinstance(node, ast.Import):
-            out.extend((0, a.name, ()) for a in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            out.append((node.level, node.module or "", tuple(a.name for a in node.names)))
+            out.extend((0, a.name, (), type_only) for a in node.names)
+        else:
+            names = tuple(a.name for a in node.names)
+            out.append((node.level, node.module or "", names, type_only))
     return out
 
 
@@ -219,13 +241,27 @@ _JS_RE = re.compile(
 )
 
 
-def js_specs(text: str):
+# A string or a comment, whichever starts first, so that "//" inside a string is kept.
+_JS_STRING_OR_COMMENT = re.compile(
+    r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|//[^\n]*|/\*.*?\*/""",
+    re.S,
+)
+_JS_TYPE_ONLY = re.compile(r"(?:import|export)\s+type\s+(?!from\b|,)")
+
+
+def js_imports(text: str):
+    """Return a list of (specifier, type_only) tuples, ignoring comments."""
+    text = _JS_STRING_OR_COMMENT.sub(lambda m: m.group(1) or " ", text)
     out = []
     for m in _JS_RE.finditer(text):
         spec = m.group(1) or m.group(2) or m.group(3)
         if spec:
-            out.append(spec)
+            out.append((spec, bool(_JS_TYPE_ONLY.match(m.group(0)))))
     return out
+
+
+def js_specs(text: str):
+    return [spec for spec, _ in js_imports(text)]
 
 
 def _js_try(base: str, paths):
@@ -362,20 +398,26 @@ def scan(root: str, excludes=(), max_files: int = MAX_FILES) -> ScanResult:
             is_test=is_test_path(rel),
         )
         imports, externals = [], set()
+        runtime, typing_only = set(), set()
         if lang == "Python":
-            for level, module, names in py_imports(text):
+            for level, module, names, type_only in py_imports(text):
+                bucket = typing_only if type_only else runtime
                 if level:
-                    imports.extend(py.relative(level, module, names, rel))
+                    found = py.relative(level, module, names, rel)
+                    imports.extend(found)
+                    bucket.update(found)
                 else:
                     found, ext = py.absolute(module, names)
                     imports.extend(found)
+                    bucket.update(found)
                     if ext:
                         externals.add(ext)
         elif lang in ("JavaScript", "TypeScript"):
-            for spec in js_specs(text):
+            for spec, type_only in js_imports(text):
                 hit, ext = js_resolve(spec, rel, paths)
                 if hit:
                     imports.append(hit)
+                    (typing_only if type_only else runtime).add(hit)
                 if ext:
                     externals.add(ext)
         elif lang == "Go":
@@ -390,6 +432,7 @@ def scan(root: str, excludes=(), max_files: int = MAX_FILES) -> ScanResult:
         seen = set()
         sf.imports = [p for p in imports if p != rel and not (p in seen or seen.add(p))]
         sf.externals = sorted(externals)
+        sf.type_only = [p for p in sf.imports if p in typing_only - runtime]
         files.append(sf)
 
     return ScanResult(root=root, name=os.path.basename(root) or root,

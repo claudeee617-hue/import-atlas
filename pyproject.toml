@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "import-atlas"
-version = "0.1.0"
+version = "0.2.0"
 description = "Turn any codebase into an interactive map of how its files connect. One command, one offline HTML file."
 readme = "README.md"
 requires-python = ">=3.10"

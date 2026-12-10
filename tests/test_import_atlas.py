@@ -10,6 +10,10 @@ from import_atlas.render import render_html
 from import_atlas.scan import PyResolver, is_test_path, js_resolve, js_specs, scan
 
 
+def cycle_count(files):
+    return build_graph(scan(make_repo(files)))["summary"]["cycles"]
+
+
 def make_repo(files):
     root = tempfile.mkdtemp()
     for name, content in files.items():
@@ -228,6 +232,43 @@ class CliTests(unittest.TestCase):
     def test_errors(self):
         self.assertEqual(main(["/definitely/not/here"]), 2)
         self.assertEqual(main([make_repo({"README.md": "hi"}), "-o", os.devnull]), 2)
+
+
+class TypeOnlyAndCommentTests(unittest.TestCase):
+    def test_type_checking_import_is_a_link_but_not_a_cycle(self):
+        files = {
+            "a.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import b\n",
+            "b.py": "import a\n",
+        }
+        found, _ = links(make_repo(files))
+        self.assertEqual(found["a.py"], {"b.py"})
+        self.assertEqual(cycle_count(files), 0)
+
+    def test_runtime_import_in_else_still_counts(self):
+        self.assertEqual(cycle_count({
+            "a.py": "import typing\nif typing.TYPE_CHECKING:\n    pass\nelse:\n    import b\n",
+            "b.py": "import a\n",
+        }), 1)
+
+    def test_import_type_is_not_a_cycle(self):
+        self.assertEqual(cycle_count({
+            "a.ts": "import type { B } from './b'\n",
+            "b.ts": "import { a } from './a'\n",
+        }), 0)
+
+    def test_default_import_named_type_is_a_runtime_import(self):
+        self.assertEqual(cycle_count({
+            "a.ts": "import type from './b'\n",
+            "b.ts": "import { a } from './a'\n",
+        }), 1)
+
+    def test_commented_out_js_imports_are_ignored(self):
+        src = "// import x from './x'\n/* require('./y') */\nconst u = 'http://a'; import z from './z'\n"
+        self.assertEqual(js_specs(src), ["./z"])
+
+    def test_unwritable_output_gives_an_error_not_a_traceback(self):
+        root = make_repo({"a.py": "x = 1\n"})
+        self.assertEqual(main([root, "-o", os.path.join(root, "nope", "map.html")]), 2)
 
 
 if __name__ == "__main__":
