@@ -2,6 +2,13 @@
 
 **Open any codebase and see how it fits together. One command, one offline HTML file.**
 
+[![PyPI](https://img.shields.io/pypi/v/import-atlas)](https://pypi.org/project/import-atlas/)
+[![Python](https://img.shields.io/pypi/pyversions/import-atlas)](https://pypi.org/project/import-atlas/)
+[![CI](https://github.com/claudeee617-hue/import-atlas/actions/workflows/ci.yml/badge.svg)](https://github.com/claudeee617-hue/import-atlas/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/claudeee617-hue/import-atlas/blob/main/LICENSE)
+
+**[▶ Try the live example](https://htmlpreview.github.io/?https://github.com/claudeee617-hue/import-atlas/blob/main/docs/example-pip.html)**, no install needed.
+
 ```bash
 pip install import-atlas
 import-atlas . --open
