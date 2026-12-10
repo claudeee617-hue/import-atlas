@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0] - 2026-12-10
+
+### Added
+- Folder halos with names on the map.
+- "Show impact": every file that depends on the selected one, directly or indirectly.
+- Guided tour of the "Start here" files, and moving dots that show import direction.
+- `paths` and `baseUrl` from `tsconfig.json` / `jsconfig.json`.
+
+### Changed
+- Refreshed design with summary cards.
+
 ## [0.2.0] - 2026-12-10
 
 First release on PyPI.

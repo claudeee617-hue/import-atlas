@@ -271,5 +271,23 @@ class TypeOnlyAndCommentTests(unittest.TestCase):
         self.assertEqual(main([root, "-o", os.path.join(root, "nope", "map.html")]), 2)
 
 
+class TsConfigTests(unittest.TestCase):
+    def test_paths_and_base_url_with_comments_and_trailing_commas(self):
+        root = make_repo({
+            "web/tsconfig.json": '{\n // aliases\n "compilerOptions": {"baseUrl": ".", "paths": {"@app/*": ["code/*"], "cfg": ["code/config.ts"],},},\n}\n',
+            "web/main.ts": "import a from '@app/a'\nimport c from 'cfg'\nimport b from 'code/b'\nimport r from 'react'\n",
+            "web/code/a.ts": "", "web/code/b.ts": "", "web/code/config.ts": "",
+        })
+        found, result = links(root)
+        self.assertEqual(found["web/main.ts"], {"web/code/a.ts", "web/code/b.ts", "web/code/config.ts"})
+        main_file = next(f for f in result.files if f.path == "web/main.ts")
+        self.assertEqual(main_file.externals, ["react"])
+
+    def test_broken_config_is_ignored(self):
+        root = make_repo({"tsconfig.json": "[not json", "a.ts": "import b from './b'\n", "b.ts": ""})
+        found, _ = links(root)
+        self.assertEqual(found["a.ts"], {"b.ts"})
+
+
 if __name__ == "__main__":
     unittest.main()

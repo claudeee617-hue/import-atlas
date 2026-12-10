@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import json
 import os
 import posixpath
 import re
@@ -303,6 +304,64 @@ def js_resolve(spec: str, filepath: str, paths):
     return None, pkg
 
 
+# ------------------------------------------------------- tsconfig / jsconfig
+
+TS_CONFIGS = ("tsconfig.json", "jsconfig.json")
+
+
+def parse_ts_config(text: str, directory: str):
+    """Return (base_dir, base_url_set, [(pattern, targets)]) or None.
+
+    `extends` is not followed.
+    """
+    text = _JS_STRING_OR_COMMENT.sub(lambda m: m.group(1) or " ", text.lstrip("\ufeff"))
+    text = re.sub(r",(\s*[}\]])", r"\1", text)
+    try:
+        options = json.loads(text).get("compilerOptions") or {}
+        base_url = options.get("baseUrl")
+        paths = options.get("paths") or {}
+        base = posixpath.normpath(posixpath.join(directory, base_url or "."))
+        aliases = [(k, [t for t in v if isinstance(t, str)])
+                   for k, v in paths.items() if isinstance(v, list)]
+    except (ValueError, AttributeError, TypeError, RecursionError):
+        return None
+    if not aliases and not base_url:
+        return None
+    # the longest fixed prefix wins, as in TypeScript
+    aliases.sort(key=lambda a: -len(a[0].split("*")[0]))
+    return ("" if base == "." else base), bool(base_url), aliases
+
+
+def ts_resolve(spec: str, filepath: str, configs, paths):
+    """Resolve `spec` with the nearest tsconfig/jsconfig above `filepath`."""
+    if spec.startswith("."):
+        return None
+    directory = posixpath.dirname(filepath)
+    while directory not in configs and directory:
+        directory = posixpath.dirname(directory)
+    if directory not in configs:
+        return None
+    base, has_base_url, aliases = configs[directory]
+    for pattern, targets in aliases:
+        head, star, tail = pattern.partition("*")
+        if star:
+            if not (len(spec) >= len(head) + len(tail)
+                    and spec.startswith(head) and spec.endswith(tail)):
+                continue
+            middle = spec[len(head):len(spec) - len(tail)]
+        elif spec == pattern:
+            middle = ""
+        else:
+            continue
+        for target in targets:
+            hit = _js_try(posixpath.normpath(posixpath.join(base, target.replace("*", middle))), paths)
+            if hit:
+                return hit
+    if has_base_url:
+        return _js_try(posixpath.normpath(posixpath.join(base, spec)), paths)
+    return None
+
+
 # --------------------------------------------------------------------- Go
 
 _GO_BLOCK = re.compile(r"\bimport\s*\(([^)]*)\)", re.S)
@@ -334,6 +393,7 @@ def scan(root: str, excludes=(), max_files: int = MAX_FILES) -> ScanResult:
     root = os.path.abspath(root)
     collected = []   # (rel, lang, text)
     texts = {}
+    ts_configs = {}
     truncated = False
 
     for dirpath, dirnames, filenames in os.walk(root):
@@ -354,6 +414,16 @@ def scan(root: str, excludes=(), max_files: int = MAX_FILES) -> ScanResult:
                         texts["go.mod"] = fh.read()
                 except OSError:
                     pass
+                continue
+            if fn in TS_CONFIGS:
+                key = "" if rel_dir == "." else rel_dir
+                try:
+                    with open(full, encoding="utf-8", errors="replace") as fh:
+                        config = parse_ts_config(fh.read(MAX_BYTES), key)
+                except OSError:
+                    config = None
+                if config and (fn == "tsconfig.json" or key not in ts_configs):
+                    ts_configs[key] = config
                 continue
             lang = EXT_LANG.get(os.path.splitext(fn)[1].lower())
             if not lang or fn.endswith((".d.ts", ".min.js")) or _excluded(rel, excludes):
@@ -414,7 +484,10 @@ def scan(root: str, excludes=(), max_files: int = MAX_FILES) -> ScanResult:
                         externals.add(ext)
         elif lang in ("JavaScript", "TypeScript"):
             for spec, type_only in js_imports(text):
-                hit, ext = js_resolve(spec, rel, paths)
+                hit = ts_resolve(spec, rel, ts_configs, paths)
+                ext = None
+                if not hit:
+                    hit, ext = js_resolve(spec, rel, paths)
                 if hit:
                     imports.append(hit)
                     (typing_only if type_only else runtime).add(hit)

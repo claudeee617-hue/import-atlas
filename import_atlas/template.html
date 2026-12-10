@@ -46,6 +46,15 @@ li button.item:hover{background:var(--hover)}
 .chip.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
 .legend li button.item[aria-pressed=false]{opacity:.4}
 .legend .count{margin-left:auto;color:var(--mute);font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.cards div{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.cards b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.cards span{font-size:11px;color:var(--mute)}
+.cards .bad b{color:var(--bad)}
+h1{background:linear-gradient(90deg,var(--accent),#a855f7 60%,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn.wide{width:100%;margin-top:10px}
+.btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.impact{margin-top:8px;font-size:12.5px;color:var(--mute)}
 .more{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;font-size:12px;padding:4px 0}
 #detail .path{font-family:var(--mono);font-size:12px;color:var(--mute);word-break:break-all;margin:2px 0 10px}
 #detail h3{margin:0;font-size:17px;word-break:break-all}
@@ -79,6 +88,7 @@ canvas.pt{cursor:pointer}
     <div class="brand"><i></i>import-atlas</div>
     <h1 id="name"></h1>
     <div class="stats" id="stats"></div>
+    <div class="cards" id="cards"></div>
     <div class="note" id="note" hidden></div>
   </div>
   <section class="pad" id="detail" hidden></section>
@@ -94,11 +104,12 @@ canvas.pt{cursor:pointer}
     <div class="row">
       <label><input type="checkbox" id="tests" checked> Tests</label>
       <label><input type="checkbox" id="labels" checked> Labels</label>
+      <label><input type="checkbox" id="halos" checked> Folders</label>
       <span class="spacer"></span>
       <button class="btn" id="save" title="Save the map as an image">Save PNG</button>
     </div>
   </section>
-  <section class="pad" id="startSec" hidden><h2>Start here</h2><ul id="start"></ul></section>
+  <section class="pad" id="startSec" hidden><h2>Start here <button class="more" id="tour" style="float:right;padding:0">▶ Tour</button></h2><ul id="start"></ul></section>
   <section class="pad" id="cycSec" hidden><h2>Circular imports</h2><ul id="cyc"></ul></section>
   <section class="pad"><h2 id="legendTitle">Folders</h2><ul class="legend" id="legend"></ul></section>
   <section class="pad" id="extSec" hidden><h2>Most-used packages</h2><div id="ext"></div></section>
@@ -153,6 +164,8 @@ function roleColor(r) {
 // ---------- state
 let mode = "group", showTests = true, showLabels = true, query = "";
 let sel = -1, hover = -1, cyc = -1;
+let impact = false, showHalos = true, tourTimer = null;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hiddenGroups = new Set();
 let view = { x: 0, y: 0, k: 1 };
 let dirty = true;
@@ -173,12 +186,18 @@ function relatedSet() {
   for (const j of ins[sel]) s.add(j);
   return s;
 }
+// every file that depends on i, directly or through other files
+function dependents(i) {
+  const seen = new Set([i]), queue = [i];
+  while (queue.length) for (const j of ins[queue.pop()]) if (!seen.has(j)) { seen.add(j); queue.push(j); }
+  return seen;
+}
 let focus = null; // Set of lit nodes, or null when nothing is dimmed
 function computeFocus() {
   const q = query.trim().toLowerCase();
   if (q) { focus = new Set(); for (let i = 0; i < N; i++) if (nodes[i].p.toLowerCase().includes(q)) focus.add(i); }
   else if (cyc >= 0) focus = new Set(D.cycles[cyc]);
-  else if (sel >= 0) focus = relatedSet();
+  else if (sel >= 0) focus = impact ? dependents(sel) : relatedSet();
   else focus = null;
   dirty = true;
 }
@@ -300,9 +319,21 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   if (!N) return;
+  const glow = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
+  glow.addColorStop(0, dark() ? "rgba(70,100,190,.14)" : "rgba(120,150,255,.09)");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.k, view.k);
   const k = view.k, lit = (i) => !focus || focus.has(i);
   const vis = nodes.map((_, i) => isVisible(i));
+  const halos = showHalos && D.groups.length > 1 ? folderHalos(vis) : [];
+  for (const h of halos) {
+    ctx.fillStyle = ctx.strokeStyle = groupColor(h.g); ctx.lineWidth = 1 / k;
+    ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, 6.2832);
+    ctx.globalAlpha = focus ? 0.025 : 0.07; ctx.fill();
+    ctx.globalAlpha = focus ? 0.08 : 0.28; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 
   // base edges, one batched path
   ctx.strokeStyle = C.edge; ctx.lineWidth = 1 / k ** 0.35; ctx.globalAlpha = focus ? 0.35 : 1;
@@ -324,6 +355,10 @@ function draw() {
         const a = incoming ? P[j] : P[hl], b = incoming ? P[hl] : P[j];
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         arrow(a.x, a.y, b.x, b.y, b.r, 7 / k);
+        if (!reduced) { // a dot travelling in the direction of the import
+          const t = (performance.now() / 1100) % 1;
+          ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 2.6 / k, 0, 6.2832); ctx.fill();
+        }
       }
     }
   }
@@ -334,7 +369,9 @@ function draw() {
     const p = P[i], n = nodes[i], on = lit(i);
     ctx.globalAlpha = on ? 1 : 0.13;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832);
-    ctx.fillStyle = colorOf(i); ctx.fill();
+    ctx.fillStyle = colorOf(i);
+    if (on && p.r > 7) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = dark() ? 16 : 7; }
+    ctx.fill(); ctx.shadowBlur = 0;
     if (n.t) { ctx.lineWidth = 1.2 / k; ctx.strokeStyle = C.bg; ctx.stroke(); }
     if (n.c >= 0 && on) { ctx.lineWidth = 1.3 / k; ctx.strokeStyle = C.bad; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 1.6 / k, 0, 6.2832); ctx.stroke(); }
     if (i === sel || i === hover) { ctx.lineWidth = 2.4 / k; ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3 / k, 0, 6.2832); ctx.stroke(); }
@@ -342,7 +379,36 @@ function draw() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  if (showLabels) drawLabels(vis, lit);
+  if (showLabels) { drawLabels(vis, lit); drawFolderNames(halos); }
+}
+function folderHalos(vis) {
+  const members = D.groups.map(() => []);
+  for (let i = 0; i < N; i++) if (vis[i]) members[nodes[i].g].push(P[i]);
+  const out = [];
+  members.forEach((list, g) => {
+    if (list.length < 3 || D.groups[g].name === "(root)") return;
+    let x = 0, y = 0;
+    for (const p of list) { x += p.x; y += p.y; }
+    x /= list.length; y /= list.length;
+    const dist = list.map((p) => Math.hypot(p.x - x, p.y - y)).sort((a, b) => a - b);
+    out.push({ g, x, y, r: dist[Math.floor((dist.length - 1) * 0.8)] + 14, n: list.length });
+  });
+  return out;
+}
+function drawFolderNames(halos) {
+  if (focus) return;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "800 13px " + getComputedStyle(document.body).fontFamily;
+  const placed = [];
+  for (const h of halos.slice().sort((a, b) => b.n - a.n)) {
+    if (h.r * view.k < 34) continue;
+    const x = h.x * view.k + view.x, y = (h.y - h.r) * view.k + view.y;
+    const text = D.groups[h.g].name + "/", w = ctx.measureText(text).width / 2 + 4;
+    if (placed.some((q) => Math.abs(q.x - x) < q.w + w && Math.abs(q.y - y) < 16)) continue;
+    placed.push({ x, y, w });
+    ctx.lineWidth = 4; ctx.strokeStyle = C.bg; ctx.strokeText(text, x, y);
+    ctx.fillStyle = groupColor(h.g); ctx.fillText(text, x, y);
+  }
 }
 function drawLabels(vis, lit) {
   ctx.font = "600 11.5px " + getComputedStyle(document.body).fontFamily;
@@ -441,7 +507,9 @@ function bindItems(root) {
 function renderStatic() {
   $("#name").textContent = D.name;
   const s = D.summary;
-  $("#stats").textContent = `${s.files.toLocaleString()} files · ${s.loc.toLocaleString()} lines · ${s.links.toLocaleString()} links`;
+  $("#stats").textContent = D.langs.map((l) => l.name).join(" · ");
+  $("#cards").innerHTML = [[s.files, "files"], [s.loc, "lines"], [s.links, "links"], [s.cycles, "cycles"]]
+    .map(([v, label]) => `<div class="${label === "cycles" && v ? "bad" : ""}"><b>${v >= 10000 ? Math.round(v / 1000) + "k" : v.toLocaleString()}</b><span>${label}</span></div>`).join("");
   if (s.truncated) {
     const note = $("#note"); note.hidden = false;
     note.textContent = s.shown < s.files ? `Showing the ${s.shown.toLocaleString()} most connected of ${s.files.toLocaleString()} files.` : "Some files were skipped because the repo is very large.";
@@ -493,16 +561,19 @@ function renderDetail() {
   box.hidden = false;
   box.innerHTML = `<button class="close" aria-label="Close details" id="closeDetail">×</button><h3>${esc(base(n.p))}</h3><div class="path">${esc(n.p)}</div>
     <div><span class="chip">${esc(D.langs[n.l].name)}</span><span class="chip">${n.n.toLocaleString()} lines</span><span class="chip" title="${esc(ROLES[n.r].desc)}">${ROLES[n.r].label}</span>${n.t ? '<span class="chip">test</span>' : ""}${n.c >= 0 ? '<span class="chip bad">in a circular import</span>' : ""}</div>
+    ${ins[sel].length ? `<button class="btn wide" id="impactBtn" aria-pressed="${impact}">${impact ? "Showing impact" : "Show impact of changing this"}</button><div class="impact">${dependents(sel).size - 1} of ${N} files on this map depend on it, directly or indirectly.</div>` : ""}
     ${outs[sel].length ? `<h2 style="margin-top:14px"><span style="color:var(--out)">→</span> Imports (${outs[sel].length})</h2><ul>${cap(sortByName(outs[sel]))}</ul>` : ""}
     ${ins[sel].length ? `<h2 style="margin-top:14px"><span style="color:var(--in)">←</span> Imported by (${ins[sel].length})</h2><ul>${cap(sortByName(ins[sel]))}</ul>` : ""}
     ${n.x.length ? `<h2 style="margin-top:14px">Uses packages</h2><div>${n.x.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}`;
   bindItems(box);
   $("#closeDetail").addEventListener("click", () => select(-1));
+  const ib = $("#impactBtn");
+  if (ib) ib.addEventListener("click", () => { impact = !impact; computeFocus(); renderDetail(); if (impact) fitView(true); });
 }
 
 // ---------- actions
 function select(i, center) {
-  sel = i; cyc = -1;
+  sel = i; cyc = -1; impact = false;
   if (i >= 0 && !isVisible(i)) { hiddenGroups.delete(nodes[i].g); showTests = true; $("#tests").checked = true; renderLegend(); }
   computeFocus(); renderDetail();
   if (i >= 0 && center) {
@@ -511,6 +582,20 @@ function select(i, center) {
   }
   if (i >= 0) $("#detail").scrollIntoView({ block: "nearest" });
 }
+function stopTour() { clearInterval(tourTimer); tourTimer = null; $("#tour").textContent = "▶ Tour"; }
+function toggleTour() {
+  if (tourTimer) return stopTour();
+  let n = 0;
+  const step = () => {
+    if (n >= D.startHere.length) { stopTour(); select(-1); fitView(true); return; }
+    select(D.startHere[n++].i, true);
+  };
+  $("#tour").textContent = "■ Stop";
+  step(); tourTimer = setInterval(step, 2800);
+}
+$("#tour").addEventListener("click", toggleTour);
+cv.addEventListener("pointerdown", () => { if (tourTimer) stopTour(); });
+$("#halos").addEventListener("change", (e) => { showHalos = e.target.checked; dirty = true; });
 function toggleCycle(ci) {
   cyc = cyc === ci ? -1 : ci; sel = -1; query = ""; $("#q").value = "";
   computeFocus(); renderDetail();
@@ -546,7 +631,7 @@ $("#save").addEventListener("click", () => {
 });
 addEventListener("keydown", (e) => {
   if (e.key === "/" && document.activeElement !== $("#q")) { e.preventDefault(); $("#q").focus(); }
-  else if (e.key === "Escape") { query = ""; $("#q").value = ""; cyc = -1; select(-1); $("#q").blur(); }
+  else if (e.key === "Escape") { stopTour(); query = ""; $("#q").value = ""; cyc = -1; select(-1); $("#q").blur(); }
   else if (e.key === "0" && document.activeElement.tagName !== "INPUT") fitView(true);
 });
 addEventListener("resize", () => { resize(); });
@@ -564,7 +649,7 @@ function frame(now) {
   stepAnim(now);
   if (N && alpha > 0.012) { const steps = N > 900 ? 2 : 3; for (let i = 0; i < steps; i++) tick(); dirty = true; if (alpha <= 0.012) window.__atlasSettled = true; }
   else window.__atlasSettled = true;
-  if (dirty) draw();
+  if (dirty || (!reduced && (sel >= 0 || hover >= 0))) draw();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
