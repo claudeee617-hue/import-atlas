@@ -14,7 +14,8 @@ import tempfile
 
 
 def _git(root: str, *args, text: bool = True, timeout: int = 90):
-    cmd = ["git", "-C", root, *args]
+    # core.quotepath=false keeps non-ASCII file names as plain UTF-8
+    cmd = ["git", "-c", "core.quotepath=false", "-C", root, *args]
     try:
         proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
@@ -41,7 +42,8 @@ def short_ref(root: str, ref: str) -> str:
 
 def hotspots(root: str, since: str | None = None, limit: int = 500) -> dict:
     """Count how many commits touched each file. Returns {path: commits}."""
-    args = ["log", f"-n{max(1, limit)}", "--name-only", "--pretty=format:"]
+    # --relative keeps names relative to `root`, even when it is a subfolder of a repo
+    args = ["log", f"-n{max(1, limit)}", "--relative", "--name-only", "--pretty=format:"]
     if since:
         args.insert(1, f"--since={since}")
     out = _git(root, *args)
@@ -57,7 +59,7 @@ def hotspots(root: str, since: str | None = None, limit: int = 500) -> dict:
 
 def changed_paths(root: str, base: str, head: str = "HEAD"):
     """Return [(status, path)] for the diff base..head, or None."""
-    out = _git(root, "diff", "--name-status", "--no-renames", base, head)
+    out = _git(root, "diff", "--name-status", "--no-renames", "--relative", base, head)
     if out is None:
         return None
     rows = []
@@ -101,7 +103,10 @@ def extract_ref(root: str, ref: str, timeout: int = 120):
             for member in tar.getmembers():
                 # never allow paths to escape the folder
                 target = os.path.normpath(os.path.join(folder, member.name))
-                if os.path.commonpath([folder, target]) != folder:
+                try:
+                    if os.path.commonpath([folder, target]) != folder:
+                        continue
+                except ValueError:  # Windows: different drives
                     continue
                 if not (member.isfile() or member.isdir()):
                     continue

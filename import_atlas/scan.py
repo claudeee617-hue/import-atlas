@@ -536,6 +536,16 @@ def rust_uses(text: str):
     return out
 
 
+def _rust_base_file(base: str, crate_root: str, paths):
+    """The module file itself, for `use super::Item` or `use crate::Item`."""
+    for folder, names in ((base, ("mod.rs",)), (crate_root, ("lib.rs", "main.rs"))):
+        for name in names:
+            cand = posixpath.join(folder, name) if folder else name
+            if cand in paths:
+                return cand
+    return None
+
+
 def _rust_module_file(base: str, segs, paths):
     """Longest prefix of `segs` that names a real module file under `base`."""
     for k in range(len(segs), 0, -1):
@@ -599,7 +609,11 @@ class RustResolver:
             if first in RUST_STDLIB:
                 return None, "::".join(segs[:2])
             return None, first
-        return _rust_module_file(base, segs, paths), None
+        hit = _rust_module_file(base, segs, paths)
+        if hit:
+            return hit, None
+        # `use super::Item` and `use crate::Item` name an item in the module file itself
+        return _rust_base_file(base, self.crate_root.get(filepath, ""), paths), None
 
 
 # ---------------------------------------------------------------- C / C++

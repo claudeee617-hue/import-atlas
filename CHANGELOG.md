@@ -42,10 +42,32 @@
 - The viewer was rewritten: search results list, risk chips, mode bar with Origin and
   Heat, minimap, export menu, help overlay.
 - `--fail-on-cycles` is unchanged, but the run now also prints the suggested cut.
+- The unused-file list is called "possibly unused" in the viewer and the report, because
+  a static scan cannot see runtime loading.
 
 ### Fixed
 
 - A Java import no longer overwrites the scanned folder name.
+- Hotspots really are on by default in a Git repo, as the README says. An explicit
+  `hotspots = true/false` in the settings file still wins.
+- C/C++, Java and Go files are no longer reported as "nothing imports this" and no
+  longer lower the health score. A `.c` file is compiled, a Java class in the same
+  package needs no import, and a Go import names a package.
+- The cycle cut suggestion is now checked against every loop: one import is offered
+  only when it makes the whole group acyclic. Otherwise you get one cut per loop and a
+  clear message. Type-only imports no longer take part.
+- `--diff A..B` with a bad `B` is an error instead of silently mapping the working
+  folder, and both sides come from Git, so uncommitted changes no longer show up.
+- Hotspots now work in `--diff` mode.
+- Cycle numbers stay correct when `--max-nodes` drops files.
+- Rust `use super::Item` and `use crate::Item` link to the module file that holds them.
+- Git paths are relative to the mapped folder, and non-ASCII file names are read
+  correctly (`core.quotepath=false`, `--relative`).
+- Windows: extracting a ref no longer fails when drives differ.
+- `--no-fail-on-cycles` turns off a settings file that enables it.
+- `--exclude` and `--include` add to the settings file lists instead of replacing them.
+- Indirect dependent counts are computed on the condensed graph with bitsets, so big
+  repos stay fast.
 
 ## [0.3.0] - 2026-12-10
 

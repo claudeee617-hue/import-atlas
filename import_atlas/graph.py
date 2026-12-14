@@ -7,7 +7,10 @@ from collections import Counter, deque
 
 DEFAULT_MAX_NODES = 1500
 VENDOR_PARTS = {"vendor", "_vendor", "vendored", "third_party", "thirdparty", "extern", "external"}
-RISK_NAMES = ("low", "medium", "high")
+# "nothing imports it" only means something when imports name a file. In C/C++ a .c
+# file is compiled, not included; in Java classes of one package need no import; in
+# Go an import names a package, not every file in it.
+DEAD_LANGS = {"Python", "JavaScript", "TypeScript", "Rust"}
 
 # names that usually start a program, so "nothing imports it" is expected
 ENTRY_NAMES = {
@@ -17,7 +20,8 @@ ENTRY_NAMES = {
     "extension.js", "extension.ts",
 }
 ENTRY_STEMS = {"main", "app", "cli", "server", "index", "run", "manage", "wsgi", "asgi",
-               "setup", "conftest", "__main__", "program", "start", "bootstrap", "worker"}
+               "setup", "conftest", "__main__", "program", "start", "bootstrap", "worker",
+               "extension", "activate"}
 ENTRY_DIRS = {"bin", "cmd", "scripts", "tools", "examples", "example", "demo", "benchmarks"}
 
 
@@ -115,17 +119,55 @@ def _reach(start, adj):
     return len(seen) - 1
 
 
-def _dependents(start, in_adj):
-    """Every node that depends on `start`, directly or through other nodes."""
-    seen = {start}
-    queue = deque([start])
+def _indirect_counts(n, out_adj, in_adj):
+    """How many files depend on each file, directly or through other files.
+
+    Walks the condensed graph (one node per cycle group) with bitsets, so a repo
+    with thousands of files stays fast.
+    """
+    comps = strongly_connected(n, out_adj)
+    comp_id = [-1] * n
+    for ci, comp in enumerate(comps):
+        for v in comp:
+            comp_id[v] = ci
+    k = len(comps)
+    parents = [set() for _ in range(k)]
+    for u in range(n):
+        cu = comp_id[u]
+        for v in out_adj[u]:
+            cv = comp_id[v]
+            if cu != cv:
+                parents[cv].add(cu)
+    children = [[] for _ in range(k)]
+    indeg = [len(p) for p in parents]
+    for c in range(k):
+        for p in parents[c]:
+            children[p].append(c)
+    queue = deque(c for c in range(k) if indeg[c] == 0)
+    order = []
     while queue:
-        v = queue.popleft()
-        for w in in_adj[v]:
-            if w not in seen:
-                seen.add(w)
-                queue.append(w)
-    return seen
+        c = queue.popleft()
+        order.append(c)
+        for child in children[c]:
+            indeg[child] -= 1
+            if indeg[child] == 0:
+                queue.append(child)
+    reach = [0] * k
+    for c in order:
+        bits = 0
+        for p in parents[c]:
+            bits |= reach[p]
+        reach[c] = bits | (1 << c)
+    sizes = [len(c) for c in comps]
+    totals = [0] * k
+    for c in range(k):
+        bits, total = reach[c], 0
+        while bits:
+            low = bits & -bits
+            total += sizes[low.bit_length() - 1]
+            bits ^= low
+        totals[c] = total
+    return [totals[comp_id[i]] - 1 for i in range(n)]
 
 
 def _looks_like_entry(path: str) -> bool:
@@ -158,27 +200,83 @@ def _path_between(src, dst, adj, banned, members):
     return list(reversed(path))
 
 
+def _has_cycle(comp, adj, banned):
+    """True when some loop is left in the group after removing the `banned` edge."""
+    members = set(comp)
+    white, gray, black = 0, 1, 2
+    color = {}
+    for start in comp:
+        if color.get(start, white) != white:
+            continue
+        color[start] = gray
+        stack = [(start, iter(adj[start]))]
+        while stack:
+            v, edges_from_v = stack[-1]
+            descended = False
+            for w in edges_from_v:
+                if w not in members or (v, w) == banned:
+                    continue
+                seen = color.get(w, white)
+                if seen == gray:
+                    return True  # found a loop
+                if seen == white:
+                    color[w] = gray
+                    stack.append((w, iter(adj[w])))
+                    descended = True
+                    break
+            if not descended:
+                color[v] = black
+                stack.pop()
+    return False
+
+
 def _cycle_breaks(comps, out_adj, in_adj, files, indirect, limit=30):
-    """For each cycle, name one import whose removal stops the loop."""
+    """For each cycle group, name the imports worth cutting.
+
+    `whole` is True when one import breaks the whole group. When no single import
+    does, we give the cheapest cut for each loop and say so.
+    """
     found = []
     for ci, comp in enumerate(comps[:limit]):
         members = set(comp)
         internal = [(u, v) for u in comp for v in out_adj[u] if v in members]
         if len(internal) > 400:
             internal = internal[:400]
-        best = None
-        for u, v in internal:
-            loop = _path_between(v, u, out_adj, (u, v), members)
-            if loop is not None:
-                continue  # the loop still closes without this edge
-            score = (indirect[u], len(in_adj[u]), files[u].path, files[v].path)
-            if best is None or score < best[0]:
-                best = (score, u, v, [u, v] + loop[1:])
-        if best is None and internal:
-            u, v = min(internal, key=lambda e: (indirect[e[0]], out_adj[e[0]] and in_adj[e[1]]))
-            best = ((indirect[u], 0, files[u].path, files[v].path), u, v, [u, v])
-        if best:
-            found.append({"c": ci, "from": best[1], "to": best[2], "path": best[3]})
+        if not internal:
+            continue
+        weight = lambda e: (indirect[e[0]], len(in_adj[e[0]]), files[e[0]].path, files[e[1]].path)  # noqa: E731
+
+        def loop_for(edge):
+            u, v = edge
+            back = _path_between(v, u, out_adj, edge, members)
+            return [u] + (back if back else [v])
+
+        whole = [e for e in internal if not _has_cycle(comp, out_adj, e)]
+        if whole:
+            edge = min(whole, key=weight)
+            loops = [{"from": edge[0], "to": edge[1], "path": loop_for(edge)}]
+            is_whole = True
+        else:
+            is_whole = False
+            loops, seen = [], set()
+            for edge in sorted(internal, key=weight):
+                back = _path_between(edge[1], edge[0], out_adj, edge, members)
+                key = frozenset([edge[0]] + (back or []))
+                if key in seen:
+                    continue
+                seen.add(key)
+                loops.append({"from": edge[0], "to": edge[1], "path": [edge[0]] + (back or [edge[1]])})
+                if len(loops) >= 3:
+                    break
+            if not loops:
+                edge = min(internal, key=weight)
+                loops = [{"from": edge[0], "to": edge[1], "path": [edge[0], edge[1]]}]
+        primary = loops[0]
+        found.append({
+            "c": ci, "whole": is_whole,
+            "from": primary["from"], "to": primary["to"], "path": primary["path"],
+            "loops": loops,
+        })
     return found
 
 
@@ -217,6 +315,10 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES, hotspots=None, diff=
     runtime_adj = [
         [j for j in out_adj[i] if files[j].path not in files[i].type_only] for i in range(n)
     ]
+    runtime_in = [[] for _ in range(n)]
+    for i in range(n):
+        for j in runtime_adj[i]:
+            runtime_in[j].append(i)
     comps = [c for c in strongly_connected(n, runtime_adj) if len(c) > 1]
     comps.sort(key=lambda c: (-len(c), min(files[i].path for i in c)))
     cycle_of = [-1] * n
@@ -226,7 +328,7 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES, hotspots=None, diff=
 
     ind = [len(a) for a in in_adj]
     outd = [len(a) for a in out_adj]
-    indirect = [len(_dependents(i, in_adj)) - 1 for i in range(n)]
+    indirect = _indirect_counts(n, out_adj, in_adj)
     sorted_in = sorted(ind)
     p90 = sorted_in[int(0.9 * (n - 1))] if n else 0
     hub_cut = max(4, p90)
@@ -257,8 +359,8 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES, hotspots=None, diff=
     risks = [risk(i) for i in range(n)]
     dead = [
         i for i in range(n)
-        if ind[i] == 0 and not files[i].is_test and not _is_vendored(files[i].path)
-        and not _looks_like_entry(files[i].path)
+        if ind[i] == 0 and files[i].lang in DEAD_LANGS and not files[i].is_test
+        and not _is_vendored(files[i].path) and not _looks_like_entry(files[i].path)
     ]
 
     # "start here": the files that matter most, plus the entry points that reach the most code
@@ -279,7 +381,7 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES, hotspots=None, diff=
         if all(s["i"] != i for s in start):
             start.append({"i": i, "why": f"entry point, reaches {reach} files"})
 
-    breaks = _cycle_breaks(comps, out_adj, in_adj, files, indirect)
+    breaks = _cycle_breaks(comps, runtime_adj, runtime_in, files, indirect)
 
     # choose group depth and groups
     depth = _group_depth([f.path for f in files])
@@ -315,6 +417,15 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES, hotspots=None, diff=
         shown_truncated = True
     remap = {old: new for new, old in enumerate(keep)}
 
+    # cycle numbers must match what the viewer shows, even after truncation
+    cycle_remap, kept_cycles = {}, []
+    for old_ci, comp in enumerate(comps[:30]):
+        kept = sorted((remap[i] for i in comp if i in remap),
+                      key=lambda x: files[keep[x]].path)
+        if len(kept) > 1:
+            cycle_remap[old_ci] = len(kept_cycles)
+            kept_cycles.append(kept)
+
     hotspots = hotspots or {}
     hot_max = max(hotspots.values()) if hotspots else 0
     dead_set = set(dead)
@@ -339,7 +450,7 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES, hotspots=None, diff=
             "k": round(rank[old], 4),
             "i": ind[old],
             "o": outd[old],
-            "c": cycle_of[old],
+            "c": cycle_remap.get(cycle_of[old], -1),
             "x": f.externals[:12],
             "y": f.stdlib[:12],
             "d": indirect[old],
@@ -355,14 +466,24 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES, hotspots=None, diff=
         return [remap[i] for i in lst if i in remap]
 
     start_out = [s for s in ({"i": remap[x["i"]], "why": x["why"]} for x in start if x["i"] in remap)]
-    cycles_out = [to_new(c) for c in comps[:30]]
-    cycles_out = [sorted(c, key=lambda i: nodes[i]["p"]) for c in cycles_out if len(c) > 1]
+    cycles_out = kept_cycles
     cycle_breaks = []
     for b in breaks:
-        if b["path"] and b["path"][0] in remap and b["path"][1] in remap:
-            path = [remap[i] for i in b["path"] if i in remap]
+        new_ci = cycle_remap.get(b["c"])
+        if new_ci is None:
+            continue
+        loops = []
+        for loop in b["loops"]:
+            path = to_new(loop["path"])
             if len(path) > 1:
-                cycle_breaks.append({"c": b["c"], "from": path[0], "to": path[1], "path": path})
+                loops.append({"from": path[0], "to": path[1], "path": path})
+        if not loops:
+            continue
+        cycle_breaks.append({
+            "c": new_ci, "whole": b["whole"],
+            "from": loops[0]["from"], "to": loops[0]["to"],
+            "path": loops[0]["path"], "loops": loops,
+        })
 
     dead_out = sorted(
         ({"i": remap[i], "p": files[i].path} for i in dead if i in remap),

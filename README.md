@@ -35,10 +35,12 @@ dependencies, and your code never leaves your machine.
 - **Impact in one click.** Select a file and see every file that depends on it,
   directly and indirectly, plus a risk badge (low, medium, high).
 - **Circular imports.** Every loop is listed. Click one to trace the full loop path on
-  the map, and cut the import that breaks it.
-- **Dead files.** Files that nothing imports are listed, so dead code is easy to find.
+  the map, and read the suggested cut. When one import cannot break the whole group, it
+  says so and gives one cut per loop.
+- **Unused files.** Files that nothing imports are listed as possibly unused. This is
+  only a hint: entry points and files loaded at runtime look the same to a static scan.
 - **Git hotspots.** Colour the map by how often Git changed each file: the red dots are
-  where the bugs live.
+  where the bugs live. This is on by default inside a Git repo; `--no-hotspots` turns it off.
 - **Diff mode.** `--diff main` marks what a branch added, changed and removed, and how
   many import links appeared or disappeared.
 - **Export.** PNG, SVG and a Markdown report, straight from the browser or the CLI.
@@ -76,6 +78,7 @@ import-atlas . --diff main..HEAD      # what did this branch change?
 import-atlas . --report map.md --badge badge.svg
 import-atlas . --json graph.json      # also write the raw graph
 import-atlas . --fail-on-cycles       # exit 1 if circular imports exist (CI)
+import-atlas . --no-hotspots          # turn the Git heat overlay off
 ```
 
 It also prints a summary in the terminal:
@@ -103,7 +106,8 @@ Most changed files (Git):
 
 ## Settings file
 
-Save your flags in `.import-atlas.toml` at the root of a repo. Command line flags win.
+Save your flags in `.import-atlas.toml` at the root of a repo. A command line flag wins,
+except `--exclude` and `--include`, which add to the lists in the file.
 
 ```toml
 exclude = ["migrations", "*.gen.ts", "vendor"]
@@ -193,6 +197,10 @@ tricks, runtime plugin loading, bundler-only aliases, or `paths` inherited throu
 file in it. Java package wildcards (`import a.b.*;`) are skipped, because a wildcard
 says nothing precise about a file. Repos over 1,500 files show the most connected
 1,500 (change it with `--max-nodes`).
+
+The unused-file list only covers Python, JavaScript/TypeScript and Rust. In C/C++ a
+`.c` file is compiled rather than included, in Java classes of one package need no
+import, and in Go an import names a package, so "nothing imports it" says nothing there.
 
 ## Development
 

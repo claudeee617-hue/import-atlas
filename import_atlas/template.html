@@ -761,7 +761,9 @@ function renderStatic() {
     $("#deadSec").hidden = false;
     $("#deadList").innerHTML = D.dead.slice(0, 30).map((d) => listItem(d.i)).join("");
     bindItems($("#deadList"));
-    $("#deadNote").textContent = D.dead.length > 30 ? `+${D.dead.length - 30} more files nothing imports` : "Dead code, or entry points loaded at runtime.";
+    $("#deadNote").textContent = D.dead.length > 30
+      ? `+${D.dead.length - 30} more files nothing imports. Possibly unused, or loaded at runtime.`
+      : "Possibly unused files, or entry points loaded at runtime.";
   }
   if ((D.externals && D.externals.length) || (D.stdlib && D.stdlib.length)) {
     $("#pkgSec").hidden = false;
@@ -897,7 +899,10 @@ function renderCycleDetail(ci) {
     <div>${comp.slice(0, 40).map((i) => `<span class="chip">${esc(base(nodes[i].p))}</span>`).join("")}${comp.length > 40 ? `<span class="chip">+${comp.length - 40}</span>` : ""}</div>
     <h2 style="margin-top:14px">Full loop</h2>
     <div class="mono" style="font-size:12px;color:var(--mute)">${loop.map((i) => esc(base(nodes[i].p))).join(" → ")}</div>
-    ${brk ? `<div class="break"><b>Cut this import:</b><br>${esc(nodes[brk.from].p)}<br>→ ${esc(nodes[brk.to].p)}<br><button class="btn small" id="pickBreak" style="margin-top:6px">Show the edge</button></div>` : `<div class="impact">No single safe cut found. Break the loop by moving shared code into a new module.</div>`}
+    ${!brk ? `<div class="impact">No cut suggestion for this group.</div>`
+      : brk.whole
+        ? `<div class="break"><b>Suggested cut:</b> this import breaks the whole group.<br>${esc(nodes[brk.from].p)}<br>→ ${esc(nodes[brk.to].p)}<br><button class="btn small" id="pickBreak" style="margin-top:6px">Show the edge</button></div>`
+        : `<div class="break"><b>No single cut breaks this group.</b> Cut one import per loop:<br>${(brk.loops || []).map((l) => `${esc(nodes[l.from].p)} → ${esc(nodes[l.to].p)}`).join("<br>")}</div>`}
     <button class="btn wide" id="cycleMd">Copy these files as a list</button>`;
   $("#closeDetail").addEventListener("click", () => select(-1));
   const pb = $("#pickBreak");
@@ -1086,7 +1091,11 @@ function markdownText() {
     D.cycles.forEach((c, ci) => {
       L.push(`${ci + 1}. ` + c.slice(0, 12).map((i) => "`" + nodes[i].p + "`").join(", ") + (c.length > 12 ? ` _(+${c.length - 12} more)_` : ""));
       const b = (D.cycleBreaks || []).find((x) => x.c === ci);
-      if (b) L.push(`   - Cut \`${nodes[b.from].p}\` → \`${nodes[b.to].p}\` to break it.`);
+      if (b && b.whole) L.push(`   - Suggested cut: \`${nodes[b.from].p}\` → \`${nodes[b.to].p}\` breaks the group.`);
+      else if (b) {
+        L.push("   - No single cut breaks this group. Cut one per loop:");
+        for (const l of (b.loops || []).slice(0, 3)) L.push(`     - \`${nodes[l.from].p}\` → \`${nodes[l.to].p}\``);
+      }
     });
     L.push("");
   }

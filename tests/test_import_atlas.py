@@ -469,7 +469,7 @@ class ConfigAndReportTests(unittest.TestCase):
             text = fh.read()
         self.assertIn("import-atlas", text)
         self.assertIn("Circular imports", text)
-        self.assertIn("Cut `", text)
+        self.assertIn("Suggested cut: `", text)
         with open(badge, encoding="utf-8") as fh:
             svg = fh.read()
         self.assertIn("<svg", svg)
@@ -518,3 +518,137 @@ class GitFeatureTests(unittest.TestCase):
         by = {n["p"]: n for n in data["nodes"]}
         self.assertEqual(by["c.py"]["ds"], "a")
         self.assertEqual(by["a.py"]["ds"], "m")
+
+
+class ReviewFixTests(unittest.TestCase):
+    def _graph(self, files, **kw):
+        return build_graph(scan(make_repo(files)), **kw)
+
+    def test_compiled_languages_are_not_called_dead(self):
+        root = make_repo({
+            "main.c": '#include "h.h"\n', "a.c": '#include "h.h"\n', "b.c": '#include "h.h"\n',
+            "h.h": "#pragma once\n",
+        })
+        graph = build_graph(scan(root))
+        self.assertEqual([d["p"] for d in graph["dead"]], [])
+        self.assertGreaterEqual(graph["health"]["score"], 80)
+
+    def test_java_classes_are_not_dead(self):
+        root = make_repo({
+            "p/A.java": "package p;\nimport p.B;\n", "p/B.java": "package p;\n",
+            "p/C.java": "package p;\n",
+        })
+        graph = build_graph(scan(root))
+        self.assertEqual([d["p"] for d in graph["dead"]], [])
+
+    def test_two_loops_sharing_a_file_get_one_cut_each(self):
+        files = {"a.py": "import b\nimport c\n", "b.py": "import a\n", "c.py": "import a\n"}
+        graph = self._graph(files)
+        brk = graph["cycleBreaks"][0]
+        self.assertFalse(brk["whole"])
+        self.assertGreaterEqual(len(brk["loops"]), 2)
+        # cutting every suggested edge must remove every loop
+        for loop in brk["loops"]:
+            src = graph["nodes"][loop["from"]]["p"]
+            dst = graph["nodes"][loop["to"]]["p"]
+            name = dst.rsplit("/", 1)[-1][:-3]
+            files[src] = files[src].replace(f"import {name}\n", "")
+        self.assertEqual(cycle_count(files), 0)
+
+    def test_simple_pair_has_a_whole_group_cut(self):
+        graph = self._graph({"a.py": "import b\n", "b.py": "import a\n"})
+        self.assertTrue(graph["cycleBreaks"][0]["whole"])
+
+    def test_cycle_numbers_survive_truncation(self):
+        files = {"a.py": "import b\n", "b.py": "import a\n"}
+        files.update({f"n{i}.py": "import hub\n" for i in range(8)})
+        files["hub.py"] = ""
+        graph = build_graph(scan(make_repo(files)), max_nodes=6)
+        for i, node in enumerate(graph["nodes"]):
+            if node["c"] >= 0:
+                self.assertIn(i, graph["cycles"][node["c"]])
+        for brk in graph["cycleBreaks"]:
+            self.assertEqual(brk["c"], graph["nodes"][brk["from"]]["c"])
+
+    def test_rust_super_item_links_to_the_module_file(self):
+        root = make_repo({
+            "src/main.rs": "mod cli;\nfn item() {}\n", "src/cli.rs": "use super::item;\n",
+        })
+        got, _ = links(root)
+        self.assertEqual(got["src/cli.rs"], {"src/main.rs"})
+
+    def test_type_only_edges_do_not_create_breaks(self):
+        graph = self._graph({
+            "a.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import b\n",
+            "b.py": "import a\n",
+        })
+        self.assertEqual(graph["summary"]["cycles"], 0)
+
+    def test_config_options_can_be_switched_off(self):
+        root = make_repo({"a.py": "import b\n", "b.py": "import a\n"})
+        with open(os.path.join(root, ".import-atlas.toml"), "w", encoding="utf-8") as fh:
+            fh.write('fail_on_cycles = true\nexclude = ["gen"]\n')
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        self.assertEqual(main([root, "-o", out, "-q"]), 1)
+        self.assertEqual(main([root, "-o", out, "-q", "--no-fail-on-cycles"]), 0)
+
+    def test_include_and_exclude_add_to_the_config_lists(self):
+        root = make_repo({"src/a.py": "", "gen/b.py": "", "old/c.py": "", "keep/d.py": ""})
+        with open(os.path.join(root, ".import-atlas.toml"), "w", encoding="utf-8") as fh:
+            fh.write('exclude = ["gen"]\n')
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        js = os.path.join(os.path.dirname(out), "g.json")
+        self.assertEqual(main([root, "-o", out, "--json", js, "-q", "--exclude", "old"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(sorted(n["p"] for n in data["nodes"]),
+                         ["keep/d.py", "src/a.py"])
+
+
+@unittest.skipUnless(GIT, "git is not installed")
+class GitReviewFixTests(unittest.TestCase):
+    def setUp(self):
+        self.root = make_repo({
+            "api/a.py": "import b\n", "api/b.py": "", ".gitignore": "*.html\n",
+        })
+        for args in (("init", "-q"), ("config", "user.email", "t@example.com"),
+                     ("config", "user.name", "T"), ("add", "."), ("commit", "-qm", "one")):
+            self.assertEqual(git(self.root, *args).returncode, 0, args)
+
+    def test_hotspots_are_on_by_default_in_a_repo(self):
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        js = os.path.join(os.path.dirname(out), "g.json")
+        self.assertEqual(main([self.root, "-o", out, "--json", js, "-q"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertTrue(data["hotspots"]["enabled"])
+        self.assertTrue(any(n["h"] >= 0 for n in data["nodes"]))
+
+    def test_hotspots_work_for_a_subfolder(self):
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        js = os.path.join(os.path.dirname(out), "g.json")
+        self.assertEqual(main([os.path.join(self.root, "api"), "-o", out, "--json", js, "-q"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            data = json.load(fh)
+        heat = {n["p"]: n["h"] for n in data["nodes"]}
+        self.assertEqual(heat["a.py"], 1000)
+
+    def test_bad_diff_ref_is_an_error(self):
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        self.assertEqual(main([self.root, "-o", out, "-q", "--diff", "HEAD~1..no-such-ref"]), 2)
+        self.assertEqual(main([self.root, "-o", out, "-q", "--diff", "no-such-ref"]), 2)
+
+    def test_diff_uses_committed_tree_not_the_working_copy(self):
+        with open(os.path.join(self.root, "api", "c.py"), "w", encoding="utf-8") as fh:
+            fh.write("import b\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-qm", "two")
+        with open(os.path.join(self.root, "api", "a.py"), "w", encoding="utf-8") as fh:
+            fh.write("import b\n# uncommitted\n")
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        js = os.path.join(os.path.dirname(out), "g.json")
+        self.assertEqual(main([self.root, "-o", out, "--json", js, "-q", "--diff", "HEAD~1..HEAD"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["diff"]["changed"], [])
+        self.assertIn("api/c.py", data["diff"]["added"])

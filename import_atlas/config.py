@@ -91,8 +91,12 @@ def _parse_value(raw: str):
         return raw
 
 
-def load_config(path: str) -> tuple[dict, list[str]]:
-    """Return (settings, warnings) from the TOML file at `path`."""
+def load_config(path: str, seen: set | None = None) -> tuple[dict, list[str]]:
+    """Return (settings, warnings) from the TOML file at `path`.
+
+    Keys the file sets are added to `seen`, so the caller can tell a default
+    apart from a deliberate setting.
+    """
     settings, warnings = dict(DEFAULTS), []
     try:
         with open(path, "rb") as fh:
@@ -127,6 +131,8 @@ def load_config(path: str) -> tuple[dict, list[str]]:
             warnings.append(f"{path}: '{key}' must be a string")
             continue
         settings[key] = value
+        if seen is not None:
+            seen.add(key)
     return settings, warnings
 
 

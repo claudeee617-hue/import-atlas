@@ -57,9 +57,14 @@ def render_markdown(graph: dict) -> str:
             more = f" _(+{len(cycle) - 12} more)_" if len(cycle) > 12 else ""
             lines.append(f"{ci + 1}. {names}{more}")
             b = breaks.get(ci)
-            if b:
-                lines.append(f"   - Cut `{graph['nodes'][b['from']]['p']}` → "
-                             f"`{graph['nodes'][b['to']]['p']}` to break this loop.")
+            if b and b.get("whole"):
+                lines.append(f"   - Suggested cut: `{graph['nodes'][b['from']]['p']}` → "
+                             f"`{graph['nodes'][b['to']]['p']}` breaks this group.")
+            elif b:
+                lines.append("   - No single cut breaks this group. Cut one per loop:")
+                for loop in b.get("loops", [])[:3]:
+                    lines.append(f"     - `{graph['nodes'][loop['from']]['p']}` → "
+                                 f"`{graph['nodes'][loop['to']]['p']}`")
         lines.append("")
 
     if graph.get("dead"):
