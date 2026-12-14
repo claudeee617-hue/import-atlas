@@ -1,0 +1,15 @@
+- id: import-atlas-cycles
+  name: import-atlas - no new circular imports
+  description: Fails when a circular import exists in the repo.
+  entry: import-atlas . --fail-on-cycles --no-output --quiet
+  language: python
+  pass_filenames: false
+  always_run: true
+
+- id: import-atlas-report
+  name: import-atlas - write the map and the report
+  description: Writes the HTML map, a Markdown report and a health badge.
+  entry: import-atlas . --report import-atlas-report.md --badge import-atlas-badge.svg
+  language: python
+  pass_filenames: false
+  always_run: true

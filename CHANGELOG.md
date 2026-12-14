@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- **Java, Rust and C/C++ support.** Java `package` / `import` (and nested classes),
+  Rust `mod` / `use crate::` / `use super::` / external crates, and C/C++
+  `#include "file.h"` next to the file or under `include/`.
+- **Direct and indirect dependents** for every file, shown on hover and in the detail
+  panel ("2 files import it directly. 6 files depend on it in total").
+- **Risk badge** (low, medium, high) in the detail panel, from dependents and cycles.
+- **Dead-file detector:** files nothing imports, with entry points and tests excluded.
+- **Git hotspot overlay** (`--hotspots`, `--since`): colour files by commit count,
+  and a "Heat" colour mode with its own legend.
+- **Diff mode** (`--diff main..HEAD`): added, changed and removed files, new and lost
+  import links, and a "Changed only" filter.
+- **Search with jump-to-file:** `/`, arrow keys and `Enter`; the map flies to the file.
+- **Cycle loop path:** clicking a cycle draws the full loop with arrows.
+- **Cycle break suggestions:** one import per cycle whose removal stops the loop, shown
+  in the sidebar, in the terminal, in the report and in the Markdown export.
+- **Folder groups are collapsible**, and the "Origin" mode shows your code, tests and
+  vendored code apart. Packages are split into third-party and standard library.
+- **Minimap and zoom controls** (`+`, `−`, fit), plus keyboard shortcuts
+  (`?` for the list).
+- **Dark mode toggle** (auto, light, dark), remembered between visits.
+- **Export PNG, SVG and Markdown** from the browser; `--report FILE.md` and
+  `--badge FILE.svg` from the CLI.
+- **Settings file** `.import-atlas.toml` for excludes, includes, theme, hotspots and
+  output paths.
+- **Imports health score and README badge** built from cycles, dead files, coupling and
+  hub size.
+- **`--include` glob filter** next to `--exclude`.
+- **`--no-output`** for CI checks and hooks.
+- **VS Code extension** (`vscode-extension/`) that opens the map in a panel.
+- **Pre-commit hook** (`.pre-commit-hooks.yaml`) that blocks new circular imports.
+- CI now tests Python 3.10 to 3.13 on Linux, macOS and Windows, maps a five-language
+  repo, checks that `--fail-on-cycles` exits 1, and runs the pre-commit hook.
+
+### Changed
+
+- The viewer was rewritten: search results list, risk chips, mode bar with Origin and
+  Heat, minimap, export menu, help overlay.
+- `--fail-on-cycles` is unchanged, but the run now also prints the suggested cut.
+
+### Fixed
+
+- A Java import no longer overwrites the scanned folder name.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

@@ -2,10 +2,22 @@
 
 from __future__ import annotations
 
+import posixpath
 from collections import Counter, deque
 
 DEFAULT_MAX_NODES = 1500
 VENDOR_PARTS = {"vendor", "_vendor", "vendored", "third_party", "thirdparty", "extern", "external"}
+RISK_NAMES = ("low", "medium", "high")
+
+# names that usually start a program, so "nothing imports it" is expected
+ENTRY_NAMES = {
+    "main.py", "__main__.py", "cli.py", "__init__.py", "setup.py", "conftest.py", "manage.py",
+    "wsgi.py", "asgi.py", "app.py", "server.py", "run.py", "index.js", "index.ts",
+    "index.tsx", "index.jsx", "main.go", "main.rs", "lib.rs", "build.rs",
+}
+ENTRY_STEMS = {"main", "app", "cli", "server", "index", "run", "manage", "wsgi", "asgi",
+               "setup", "conftest", "__main__", "program", "start", "bootstrap", "worker"}
+ENTRY_DIRS = {"bin", "cmd", "scripts", "tools", "examples", "example", "demo", "benchmarks"}
 
 
 def _is_vendored(path: str) -> bool:
@@ -102,7 +114,86 @@ def _reach(start, adj):
     return len(seen) - 1
 
 
-def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
+def _dependents(start, in_adj):
+    """Every node that depends on `start`, directly or through other nodes."""
+    seen = {start}
+    queue = deque([start])
+    while queue:
+        v = queue.popleft()
+        for w in in_adj[v]:
+            if w not in seen:
+                seen.add(w)
+                queue.append(w)
+    return seen
+
+
+def _looks_like_entry(path: str) -> bool:
+    name = posixpath.basename(path)
+    stem = name.split(".")[0].lower()
+    if name.lower() in ENTRY_NAMES or stem in ENTRY_STEMS:
+        return True
+    return any(part.lower() in ENTRY_DIRS for part in path.split("/")[:-1])
+
+
+def _path_between(src, dst, adj, banned, members):
+    """Shortest path src -> dst inside `members`, never using the `banned` edge."""
+    prev = {src: None}
+    queue = deque([src])
+    while queue:
+        v = queue.popleft()
+        if v == dst:
+            break
+        for w in adj[v]:
+            if w not in members or (v, w) == banned or w in prev:
+                continue
+            prev[w] = v
+            queue.append(w)
+    if dst not in prev:
+        return None
+    path, v = [], dst
+    while v is not None:
+        path.append(v)
+        v = prev[v]
+    return list(reversed(path))
+
+
+def _cycle_breaks(comps, out_adj, in_adj, files, indirect, limit=30):
+    """For each cycle, name one import whose removal stops the loop."""
+    found = []
+    for ci, comp in enumerate(comps[:limit]):
+        members = set(comp)
+        internal = [(u, v) for u in comp for v in out_adj[u] if v in members]
+        if len(internal) > 400:
+            internal = internal[:400]
+        best = None
+        for u, v in internal:
+            loop = _path_between(v, u, out_adj, (u, v), members)
+            if loop is not None:
+                continue  # the loop still closes without this edge
+            score = (indirect[u], len(in_adj[u]), files[u].path, files[v].path)
+            if best is None or score < best[0]:
+                best = (score, u, v, [u, v] + loop[1:])
+        if best is None and internal:
+            u, v = min(internal, key=lambda e: (indirect[e[0]], out_adj[e[0]] and in_adj[e[1]]))
+            best = ((indirect[u], 0, files[u].path, files[v].path), u, v, [u, v])
+        if best:
+            found.append({"c": ci, "from": best[1], "to": best[2], "path": best[3]})
+    return found
+
+
+def _health(n, cycles, dead, avg_out, top_share):
+    score = 100.0
+    score -= min(30.0, 8.0 * cycles)
+    if n:
+        score -= min(25.0, 100.0 * (dead / n) * 1.5)
+    score -= min(25.0, max(0.0, avg_out - 6.0) * 3.0)
+    score -= min(20.0, top_share * 40.0)
+    score = int(round(max(0.0, min(100.0, score))))
+    grade = "A" if score >= 90 else "B" if score >= 80 else "C" if score >= 70 else "D" if score >= 60 else "F"
+    return {"score": score, "grade": grade}
+
+
+def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES, hotspots=None, diff=None) -> dict:
     files = result.files
     n = len(files)
     index = {f.path: i for i, f in enumerate(files)}
@@ -134,6 +225,7 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
 
     ind = [len(a) for a in in_adj]
     outd = [len(a) for a in out_adj]
+    indirect = [len(_dependents(i, in_adj)) - 1 for i in range(n)]
     sorted_in = sorted(ind)
     p90 = sorted_in[int(0.9 * (n - 1))] if n else 0
     hub_cut = max(4, p90)
@@ -151,6 +243,23 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
 
     roles = [role(i) for i in range(n)]
 
+    # risk: how much breaks if this file changes
+    high_cut = max(8, int(0.05 * n))
+
+    def risk(i):
+        if indirect[i] >= high_cut or (cycle_of[i] >= 0 and ind[i] >= 4):
+            return 2
+        if indirect[i] >= 3 or ind[i] >= 3:
+            return 1
+        return 0
+
+    risks = [risk(i) for i in range(n)]
+    dead = [
+        i for i in range(n)
+        if ind[i] == 0 and not files[i].is_test and not _is_vendored(files[i].path)
+        and not _looks_like_entry(files[i].path)
+    ]
+
     # "start here": the files that matter most, plus the entry points that reach the most code
     start = []
     non_test = [i for i in range(n) if not files[i].is_test and not _is_vendored(files[i].path)]
@@ -158,13 +267,18 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
         non_test = [i for i in range(n) if not files[i].is_test]
     core = sorted((i for i in non_test if ind[i] > 0), key=lambda i: -rank[i])[:6]
     for i in core:
-        start.append({"i": i, "why": f"imported by {ind[i]} file{'s' if ind[i] != 1 else ''}"})
+        why = f"imported by {ind[i]} file{'s' if ind[i] != 1 else ''}"
+        if indirect[i] > ind[i]:
+            why += f", {indirect[i]} depend on it in total"
+        start.append({"i": i, "why": why})
     entries = [i for i in non_test if roles[i] == "entry" and outd[i] >= 2]
     entries.sort(key=lambda i: (-outd[i], files[i].path))
     scored = sorted(((_reach(i, out_adj), i) for i in entries[:150]), key=lambda t: (-t[0], t[1]))
     for reach, i in scored[:3]:
         if all(s["i"] != i for s in start):
             start.append({"i": i, "why": f"entry point, reaches {reach} files"})
+
+    breaks = _cycle_breaks(comps, out_adj, in_adj, files, indirect)
 
     # choose group depth and groups
     depth = _group_depth([f.path for f in files])
@@ -186,8 +300,10 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
     lang_idx = {l: i for i, l in enumerate(lang_order)}
 
     externals = Counter()
+    stdlib = Counter()
     for f in files:
         externals.update(f.externals)
+        stdlib.update(f.stdlib)
 
     # keep the most connected nodes when the repo is too large to draw
     keep = list(range(n))
@@ -198,9 +314,20 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
         shown_truncated = True
     remap = {old: new for new, old in enumerate(keep)}
 
+    hotspots = hotspots or {}
+    hot_max = max(hotspots.values()) if hotspots else 0
+    dead_set = set(dead)
+    diff = diff or {}
+    added = set(diff.get("added", ()))
+    changed = set(diff.get("changed", ()))
+
     nodes = []
     for old in keep:
         f = files[old]
+        heat = -1
+        if hot_max and f.path in hotspots:
+            heat = int(round(1000 * hotspots[f.path] / hot_max))
+        ds = "a" if f.path in added else "m" if f.path in changed else ""
         nodes.append({
             "p": f.path,
             "l": lang_idx[f.lang],
@@ -213,6 +340,13 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
             "o": outd[old],
             "c": cycle_of[old],
             "x": f.externals[:12],
+            "y": f.stdlib[:12],
+            "d": indirect[old],
+            "z": risks[old],
+            "h": heat,
+            "q": 1 if old in dead_set else 0,
+            "v": 1 if _is_vendored(f.path) else 0,
+            "ds": ds,
         })
     out_edges = [[remap[s], remap[t]] for s, t in edges if s in remap and t in remap]
 
@@ -222,6 +356,21 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
     start_out = [s for s in ({"i": remap[x["i"]], "why": x["why"]} for x in start if x["i"] in remap)]
     cycles_out = [to_new(c) for c in comps[:30]]
     cycles_out = [sorted(c, key=lambda i: nodes[i]["p"]) for c in cycles_out if len(c) > 1]
+    cycle_breaks = []
+    for b in breaks:
+        if b["path"] and b["path"][0] in remap and b["path"][1] in remap:
+            path = [remap[i] for i in b["path"] if i in remap]
+            if len(path) > 1:
+                cycle_breaks.append({"c": b["c"], "from": path[0], "to": path[1], "path": path})
+
+    dead_out = sorted(
+        ({"i": remap[i], "p": files[i].path} for i in dead if i in remap),
+        key=lambda d: d["p"],
+    )
+    risky = sum(1 for i in keep if risks[i] == 2)
+    avg_out = (len(edges) / n) if n else 0.0
+    top_share = (max(indirect) / n) if n else 0.0
+    health = _health(len(keep), min(len(comps), 30), len(dead_out), avg_out, top_share)
 
     return {
         "name": result.name,
@@ -231,12 +380,28 @@ def build_graph(result, max_nodes: int = DEFAULT_MAX_NODES) -> dict:
         "langs": [{"name": l, "files": langs[l], "loc": lang_loc[l]} for l in lang_order],
         "startHere": start_out,
         "cycles": cycles_out,
+        "cycleBreaks": cycle_breaks,
+        "dead": dead_out,
         "externals": [[name, count] for name, count in externals.most_common(12)],
+        "stdlib": [[name, count] for name, count in stdlib.most_common(12)],
+        "hotspots": {"enabled": bool(hot_max), "max": hot_max, "files": len(hotspots)},
+        "diff": {
+            "base": diff.get("base", ""),
+            "head": diff.get("head", ""),
+            "added": sorted(added),
+            "removed": sorted(diff.get("removed", ())),
+            "changed": sorted(changed),
+            "edgesAdded": diff.get("edgesAdded", 0),
+            "edgesRemoved": diff.get("edgesRemoved", 0),
+        } if diff else None,
+        "health": health,
         "summary": {
             "files": n,
             "loc": sum(f.loc for f in files),
             "links": len(edges),
             "cycles": len(comps),
+            "dead": len(dead_out),
+            "risky": risky,
             "shown": len(nodes),
             "truncated": shown_truncated or result.truncated,
         },

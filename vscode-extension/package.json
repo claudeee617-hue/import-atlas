@@ -1,0 +1,39 @@
+{
+  "name": "import-atlas",
+  "displayName": "import-atlas",
+  "description": "Open an interactive map of how the files in this repo import each other.",
+  "version": "0.4.0",
+  "publisher": "import-atlas",
+  "license": "MIT",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Visualization", "Other"],
+  "keywords": ["imports", "dependencies", "architecture", "graph", "onboarding"],
+  "activationEvents": ["onCommand:importAtlas.open", "onCommand:importAtlas.checkCycles"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "importAtlas.open", "title": "import-atlas: Open map for this repo" },
+      { "command": "importAtlas.checkCycles", "title": "import-atlas: Check for circular imports" }
+    ],
+    "keybindings": [
+      { "command": "importAtlas.open", "key": "ctrl+alt+a", "mac": "cmd+alt+a" }
+    ],
+    "configuration": {
+      "title": "import-atlas",
+      "properties": {
+        "importAtlas.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Python to run. Leave empty to try python3, then python."
+        },
+        "importAtlas.extraArgs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Extra command line arguments, e.g. [\"--hotspots\", \"--exclude\", \"vendor\"]."
+        }
+      }
+    }
+  },
+  "scripts": { "package": "vsce package" }
+}

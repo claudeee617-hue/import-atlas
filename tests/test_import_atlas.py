@@ -291,3 +291,230 @@ class TsConfigTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def git(root, *args):
+    import subprocess
+    return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+
+
+GIT = __import__("shutil").which("git")
+
+
+class JavaTests(unittest.TestCase):
+    def test_package_and_static_imports(self):
+        root = make_repo({
+            "src/main/java/com/shop/App.java":
+                "package com.shop;\nimport com.shop.model.Item;\nimport com.shop.util.*;\n"
+                "import java.util.List;\nimport org.junit.Test;\n"
+                "public class App {}\n",
+            "src/main/java/com/shop/model/Item.java": "package com.shop.model;\npublic class Item {}\n",
+            "src/main/java/com/shop/util/Helper.java": "package com.shop.util;\npublic class Helper {}\n",
+        })
+        got, result = links(root)
+        app = "src/main/java/com/shop/App.java"
+        self.assertEqual(got[app], {"src/main/java/com/shop/model/Item.java"})
+        info = next(f for f in result.files if f.path == app)
+        self.assertEqual(info.externals, ["org.junit"])
+        self.assertIn("java", info.stdlib)
+
+    def test_nested_class_import_resolves_to_outer_file(self):
+        root = make_repo({
+            "a/Outer.java": "package a;\npublic class Outer {}\n",
+            "a/Use.java": "package a;\nimport a.Outer.Inner;\n",
+        })
+        got, _ = links(root)
+        self.assertEqual(got["a/Use.java"], {"a/Outer.java"})
+
+
+class RustTests(unittest.TestCase):
+    def test_mod_use_and_externals(self):
+        root = make_repo({
+            "src/main.rs": "mod cli;\nmod store;\nuse crate::store::db;\nuse std::fmt;\nuse serde::Serialize;\n",
+            "src/cli.rs": "use super::store;\nuse crate::store::db::Conn;\n",
+            "src/store/mod.rs": "pub mod db;\n",
+            "src/store/db.rs": "use std::collections::HashMap;\n",
+        })
+        got, result = links(root)
+        self.assertEqual(got["src/main.rs"], {"src/cli.rs", "src/store/mod.rs", "src/store/db.rs"})
+        self.assertEqual(got["src/cli.rs"], {"src/store/mod.rs", "src/store/db.rs"})
+        main = next(f for f in result.files if f.path == "src/main.rs")
+        self.assertEqual(main.externals, ["serde"])
+        self.assertIn("std::fmt", main.stdlib)
+
+    def test_glob_use_links_module(self):
+        root = make_repo({"src/lib.rs": "pub mod a;\nuse crate::a::*;\n", "src/a.rs": ""})
+        got, _ = links(root)
+        self.assertEqual(got["src/lib.rs"], {"src/a.rs"})
+
+
+class CTests(unittest.TestCase):
+    def test_quoted_and_system_includes(self):
+        root = make_repo({
+            "src/main.c": '#include "util.h"\n#include <stdio.h>\n#include <zlib.h>\n#include "missing.h"\n',
+            "src/util.h": "#pragma once\n",
+        })
+        got, result = links(root)
+        self.assertEqual(got["src/main.c"], {"src/util.h"})
+        main = next(f for f in result.files if f.path == "src/main.c")
+        self.assertEqual(main.externals, ["zlib"])
+        self.assertIn("stdio.h", main.stdlib)
+
+    def test_cpp_header_from_include_root(self):
+        root = make_repo({"app.cpp": '#include "core/engine.hpp"\n', "include/core/engine.hpp": ""})
+        got, _ = links(root)
+        self.assertEqual(got["app.cpp"], {"include/core/engine.hpp"})
+
+
+class IncludeFlagTests(unittest.TestCase):
+    def test_include_limits_the_scan(self):
+        root = make_repo({"src/a.py": "", "src/b.py": "", "docs/c.py": "", "app.py": ""})
+        result = scan(root, includes=["src/*"])
+        self.assertEqual(sorted(f.path for f in result.files), ["src/a.py", "src/b.py"])
+
+
+class MetricTests(unittest.TestCase):
+    def _graph(self, files, **kw):
+        return build_graph(scan(make_repo(files)), **kw)
+
+    def test_direct_and_indirect_dependents(self):
+        graph = self._graph({
+            "core.py": "", "mid.py": "import core\n", "top.py": "import mid\n", "far.py": "import top\n",
+        })
+        by = {n["p"]: n for n in graph["nodes"]}
+        self.assertEqual(by["core.py"]["i"], 1)      # direct
+        self.assertEqual(by["core.py"]["d"], 3)      # indirect
+        self.assertEqual(by["far.py"]["d"], 0)
+
+    def test_risk_badge_grows_with_dependents(self):
+        files = {f"m{i}.py": "import core\n" for i in range(12)}
+        files["core.py"] = ""
+        graph = self._graph(files)
+        by = {n["p"]: n for n in graph["nodes"]}
+        self.assertEqual(by["core.py"]["z"], 2)
+        self.assertEqual(by["m0.py"]["z"], 0)
+
+    def test_dead_file_detector(self):
+        graph = self._graph({
+            "used.py": "", "a.py": "import used\n", "leftover.py": "x = 1\n",
+            "main.py": "print(1)\n", "tests/test_x.py": "import unused_thing\n",
+        })
+        dead = [d["p"] for d in graph["dead"]]
+        self.assertIn("leftover.py", dead)
+        self.assertNotIn("used.py", dead)
+        self.assertNotIn("main.py", dead)
+
+    def test_cycle_break_really_breaks_the_cycle(self):
+        graph = self._graph({
+            "a.py": "import b\n", "b.py": "import c\n", "c.py": "import a\n",
+        })
+        self.assertEqual(graph["summary"]["cycles"], 1)
+        brk = graph["cycleBreaks"][0]
+        nodes = graph["nodes"]
+        src, dst = nodes[brk["from"]]["p"], nodes[brk["to"]]["p"]
+        self.assertEqual(brk["path"][0], brk["from"])
+        # cutting exactly that import leaves no cycle
+        files = {"a.py": "import b\n", "b.py": "import c\n", "c.py": "import a\n"}
+        files[src] = files[src].replace(f"import {dst[:-3]}", "")
+        self.assertEqual(cycle_count(files), 0)
+
+    def test_health_grade_falls_with_cycles(self):
+        clean = self._graph({f"f{i}.py": "" for i in range(4)})
+        messy = self._graph({"a.py": "import b\n", "b.py": "import a\n", "x.py": "", "y.py": ""})
+        self.assertGreater(clean["health"]["score"], messy["health"]["score"])
+        self.assertIn(clean["health"]["grade"], "ABCDF")
+
+    def test_hotspots_are_attached_to_nodes(self):
+        graph = self._graph({"a.py": "import b\n", "b.py": ""},
+                            hotspots={"a.py": 10, "b.py": 2})
+        by = {n["p"]: n for n in graph["nodes"]}
+        self.assertEqual(by["a.py"]["h"], 1000)
+        self.assertEqual(by["b.py"]["h"], 200)
+        self.assertTrue(graph["hotspots"]["enabled"])
+
+    def test_stdlib_is_kept_apart_from_third_party(self):
+        graph = self._graph({"a.py": "import os\nimport requests\n"})
+        node = graph["nodes"][0]
+        self.assertEqual(node["x"], ["requests"])
+        self.assertIn("os", node["y"])
+
+
+class ConfigAndReportTests(unittest.TestCase):
+    def test_config_file_changes_the_run(self):
+        root = make_repo({"a.py": "import b\n", "b.py": "", "gen/c.py": ""})
+        with open(os.path.join(root, ".import-atlas.toml"), "w", encoding="utf-8") as fh:
+            fh.write('exclude = ["gen"]\ntheme = "dark"\nmax_nodes = 5\nfail_on_cycles = false\n')
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        js = os.path.join(os.path.dirname(out), "g.json")
+        self.assertEqual(main([root, "-o", out, "--json", js, "-q"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["config"]["theme"], "dark")
+        self.assertEqual([n["p"] for n in data["nodes"]], ["a.py", "b.py"])
+
+    def test_bad_config_is_a_warning_not_a_crash(self):
+        root = make_repo({"a.py": ""})
+        with open(os.path.join(root, ".import-atlas.toml"), "w", encoding="utf-8") as fh:
+            fh.write("max_nodes = 'many'\nunknown_key = 1\n")
+        self.assertEqual(main([root, "-o", os.path.join(tempfile.mkdtemp(), "m.html"), "-q"]), 0)
+
+    def test_markdown_report_and_badge(self):
+        root = make_repo({"a.py": "import b\n", "b.py": "import a\n"})
+        out_dir = tempfile.mkdtemp()
+        out = os.path.join(out_dir, "m.html")
+        rep = os.path.join(out_dir, "r.md")
+        badge = os.path.join(out_dir, "b.svg")
+        self.assertEqual(main([root, "-o", out, "--report", rep, "--badge", badge, "-q"]), 0)
+        with open(rep, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("import-atlas", text)
+        self.assertIn("Circular imports", text)
+        self.assertIn("Cut `", text)
+        with open(badge, encoding="utf-8") as fh:
+            svg = fh.read()
+        self.assertIn("<svg", svg)
+        self.assertIn("imports health", svg)
+
+
+@unittest.skipUnless(GIT, "git is not installed")
+class GitFeatureTests(unittest.TestCase):
+    def setUp(self):
+        self.root = make_repo({
+            "a.py": "import b\n", "b.py": "", ".gitignore": "*.html\n",
+        })
+        for args in (("init", "-q"), ("config", "user.email", "t@example.com"),
+                     ("config", "user.name", "T"), ("add", "."), ("commit", "-qm", "one")):
+            self.assertEqual(git(self.root, *args).returncode, 0, args)
+
+    def test_hotspots_count_commits(self):
+        git(self.root, "add", "a.py")
+        git(self.root, "commit", "-qm", "touch a")
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        js = os.path.join(os.path.dirname(out), "g.json")
+        self.assertEqual(main([self.root, "-o", out, "--json", js, "-q", "--hotspots"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            data = json.load(fh)
+        heat = {n["p"]: n["h"] for n in data["nodes"]}
+        self.assertEqual(heat["a.py"], 1000)
+        self.assertTrue(data["hotspots"]["enabled"])
+
+    def test_diff_marks_added_and_changed_files(self):
+        with open(os.path.join(self.root, "c.py"), "w", encoding="utf-8") as fh:
+            fh.write("import b\n")
+        with open(os.path.join(self.root, "a.py"), "w", encoding="utf-8") as fh:
+            fh.write("import b\nimport c\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-qm", "two")
+        out = os.path.join(tempfile.mkdtemp(), "m.html")
+        js = os.path.join(os.path.dirname(out), "g.json")
+        self.assertEqual(main([self.root, "-o", out, "--json", js, "-q", "--diff", "HEAD~1"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertIsNotNone(data["diff"])
+        self.assertIn("c.py", data["diff"]["added"])
+        self.assertIn("a.py", data["diff"]["changed"])
+        # a.py -> c.py and c.py -> b.py are both new
+        self.assertEqual(data["diff"]["edgesAdded"], 2)
+        by = {n["p"]: n for n in data["nodes"]}
+        self.assertEqual(by["c.py"]["ds"], "a")
+        self.assertEqual(by["a.py"]["ds"], "m")

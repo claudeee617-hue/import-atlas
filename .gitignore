@@ -8,3 +8,7 @@ venv/
 .DS_Store
 import-atlas.html
 atlas.html
+import-atlas-report.md
+import-atlas-badge.svg
+node_modules/
+.vscode-test/

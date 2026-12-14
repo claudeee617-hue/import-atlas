@@ -12,16 +12,71 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest, macos-latest]
-        python-version: ["3.10", "3.12", "3.13"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e .
-      - run: python -m unittest discover -s tests
+      - run: python -m unittest discover -s tests -v
       - name: Map this repo (smoke test)
-        run: import-atlas . -o atlas.html --fail-on-cycles
+        run: import-atlas . -o atlas.html --report report.md --badge badge.svg
+
+  smoke-all-languages:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Build a five-language repo and map it
+        run: |
+          mkdir -p demo/api demo/web/src demo/svc/src demo/jobs/src/a demo/native/src
+          printf 'import b\n' > demo/api/a.py
+          printf 'import a\n' > demo/api/b.py
+          printf "import { b } from './b';\n" > demo/web/src/a.ts
+          printf 'export const b = 1;\n' > demo/web/src/b.ts
+          printf 'mod b;\n' > demo/svc/src/a.rs
+          printf 'use crate::a;\n' > demo/svc/src/b.rs
+          printf '#include "b.h"\n' > demo/native/src/a.c
+          printf '#pragma once\n' > demo/native/src/b.h
+          printf 'package a;\nimport a.B;\n' > demo/jobs/src/a/A.java
+          printf 'package a;\npublic class B {}\n' > demo/jobs/src/a/B.java
+          import-atlas demo -o demo.html --json demo.json --report demo.md --badge demo.svg
+          python - <<'PY'
+          import json
+          data = json.load(open("demo.json"))
+          langs = {l["name"] for l in data["langs"]}
+          assert {"Python", "TypeScript", "Rust", "C", "Java"} <= langs, langs
+          assert data["summary"]["cycles"] >= 1, "expected a circular import in the demo"
+          assert data["cycleBreaks"], "expected a cycle break suggestion"
+          assert data["diff"] is None
+          print("languages:", sorted(langs), "health:", data["health"])
+          PY
+      - name: Failing cycles must exit 1
+        run: |
+          if import-atlas demo --no-output --fail-on-cycles --quiet; then
+            echo "expected exit 1 for a repo with a cycle"; exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-map
+          path: |
+            demo.html
+            demo.md
+            demo.svg
+
+  hook:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e . pre-commit
+      - run: pre-commit run --all-files --show-diff-on-failure
 
   package:
     runs-on: ubuntu-24.04

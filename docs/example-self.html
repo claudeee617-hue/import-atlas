@@ -1,0 +1,1190 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>f1b051ba7153bafa8f051781 · import-atlas</title>
+<style>
+:root{
+  --bg:#f4f5f7;--panel:#ffffff;--ink:#17202b;--mute:#667085;--line:#e1e5ea;--accent:#2563eb;
+  --edge:rgba(70,82,104,.18);--in:#2563eb;--out:#e8590c;--bad:#d92d20;--chip:#eef1f5;--hover:#f0f3f7;
+  --good:#1a7f37;--warn:#b8860b;--hot:#d9480f;--new:#1a7f37;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.08);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+:root[data-theme=dark]{
+  --bg:#0d1117;--panel:#151b23;--ink:#e6edf3;--mute:#8b98a8;--line:#262e39;--accent:#58a6ff;
+  --edge:rgba(150,168,196,.15);--in:#58a6ff;--out:#ff9b54;--bad:#ff6b6b;--chip:#1f2833;--hover:#1c2430;
+  --good:#3fb950;--warn:#d29922;--hot:#ff7b72;--new:#3fb950;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);display:grid;grid-template-columns:352px 1fr;overflow:hidden}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;min-height:0}
+.pad{padding:16px 18px}
+.brand{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px;letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+.brand i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
+.brand .grade{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:700;font-size:11px;padding:2px 8px;border-radius:20px;background:var(--chip);color:var(--mute)}
+.brand .grade.A{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.brand .grade.B{background:color-mix(in srgb,var(--good) 12%,transparent);color:var(--good)}
+.brand .grade.C{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.brand .grade.D,.brand .grade.F{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+h1{font-size:20px;line-height:1.2;margin:6px 0 4px;word-break:break-word;background:linear-gradient(90deg,var(--accent),#a855f7 60%,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stats{color:var(--mute);font-size:13px}
+.note{margin-top:8px;padding:8px 10px;background:var(--chip);border-radius:8px;font-size:12px;color:var(--mute)}
+input[type=search]{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;outline:none}
+input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+#results{margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);box-shadow:var(--shadow);max-height:260px;overflow-y:auto}
+#results button{display:flex;gap:8px;align-items:baseline;width:100%;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit;font-size:12.5px;padding:6px 9px;cursor:pointer}
+#results button[aria-selected=true],#results button:hover{background:var(--hover)}
+#results .r{color:var(--mute);margin-left:auto;font-size:11px;white-space:nowrap}
+.seg{display:flex;background:var(--chip);border-radius:9px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{flex:1;min-width:60px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:12.5px;padding:5px 8px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.row label{display:flex;gap:6px;align-items:center;cursor:pointer}
+section{border-top:1px solid var(--line)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0 0 8px;font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li button.item{display:flex;width:calc(100% + 16px);text-align:left;gap:8px;align-items:baseline;border:0;background:transparent;color:var(--ink);padding:5px 8px;margin:0 -8px;border-radius:7px;cursor:pointer;font:inherit}
+li button.item:hover{background:var(--hover)}
+li button.item.stack{align-items:flex-start}
+li button.item .body{display:flex;flex-direction:column;min-width:0;gap:1px}
+.mono{font-family:var(--mono);font-size:12.5px;word-break:break-all}
+.sub{color:var(--mute);font-size:12px;white-space:nowrap}
+.sw{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block;transform:translateY(1px)}
+.sw.sq{border-radius:3px}
+.chip{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--mute);margin:0 4px 4px 0}
+.chip.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.chip.good{background:color-mix(in srgb,var(--good) 15%,transparent);color:var(--good)}
+.chip.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.chip.risk2{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad);font-weight:600}
+.chip.risk1{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn);font-weight:600}
+.chip.risk0{background:color-mix(in srgb,var(--good) 15%,transparent);color:var(--good)}
+.legend li button.item[aria-pressed=false]{opacity:.42}
+.legend .count{margin-left:auto;color:var(--mute);font-size:12px}
+.legend .caret{width:12px;color:var(--mute);font-size:10px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.cards div{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.cards b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.cards span{font-size:11px;color:var(--mute)}
+.cards .bad b{color:var(--bad)}
+.btn.wide{width:100%;margin-top:10px}
+.btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.impact{margin-top:8px;font-size:12.5px;color:var(--mute)}
+.more{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;font-size:12px;padding:4px 0}
+.break{margin-top:8px;padding:8px 10px;border-left:3px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent);border-radius:0 8px 8px 0;font-size:12px;color:var(--ink)}
+.break b{font-family:var(--mono);font-weight:600;word-break:break-all}
+#detail .path{font-family:var(--mono);font-size:12px;color:var(--mute);word-break:break-all;margin:2px 0 10px}
+#detail h3{margin:0;font-size:17px;word-break:break-all}
+.close{float:right;background:var(--chip);border:0;color:var(--mute);border-radius:7px;width:26px;height:26px;cursor:pointer;font-size:16px;line-height:1}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.small{padding:4px 9px;font-size:12px}
+.spacer{flex:1}
+footer{margin-top:auto;padding:14px 18px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
+footer a{color:var(--accent);text-decoration:none}
+footer .hintkeys{display:block;margin-top:6px;color:var(--mute)}
+kbd{font-family:var(--mono);font-size:11px;background:var(--chip);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px}
+main{position:relative;min-width:0;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas.drag{cursor:grabbing}
+canvas.pt{cursor:pointer}
+#tip{position:absolute;pointer-events:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:9px;padding:7px 10px;font-size:12px;max-width:340px;display:none;z-index:3}
+#tip b{font-family:var(--mono);font-weight:600;word-break:break-all;display:block;margin-bottom:2px}
+#tip span{color:var(--mute)}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:5px 10px;border-radius:8px;border:1px solid var(--line)}
+.zoom{position:absolute;right:14px;bottom:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.zoom .keys{flex-direction:row}
+.zoom button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:15px;cursor:pointer;box-shadow:var(--shadow)}
+.zoom button:hover{background:var(--hover)}
+#minimap{position:absolute;top:auto;left:auto;right:14px;bottom:186px;width:172px;height:124px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--panel) 88%,transparent);cursor:crosshair;box-shadow:var(--shadow)}
+.topbar{position:absolute;right:14px;top:12px;display:flex;gap:8px;align-items:center;z-index:4}
+.menuwrap{position:relative}
+.menu{position:absolute;right:0;top:38px;min-width:172px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:5px;z-index:5}
+.menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:7px 9px;border-radius:7px;cursor:pointer}
+.menu button:hover{background:var(--hover)}
+.empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:30px}
+#help{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,14,20,.55);z-index:9}
+#help .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:20px 24px;max-width:520px;width:calc(100% - 48px)}
+#help h3{margin:0 0 12px;font-size:16px}
+#help table{border-collapse:collapse;font-size:13px;width:100%}
+#help td{padding:4px 8px 4px 0;color:var(--mute)}
+#help td:first-child{width:120px;color:var(--ink)}
+.diffbanner{position:absolute;left:14px;top:12px;z-index:4;display:none;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px 10px;font-size:12px;color:var(--mute)}
+.diffbanner b{color:var(--ink)}
+@media (max-width:820px){
+  body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46vh}
+  main{order:-1}
+  aside{border-right:0;border-top:1px solid var(--line)}
+  .hint,#minimap{display:none}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="pad">
+    <div class="brand"><i></i>import-atlas<span class="grade" id="healthChip" title="Imports health: cycles, dead files and coupling"></span></div>
+    <h1 id="name"></h1>
+    <div class="stats" id="stats"></div>
+    <div class="cards" id="cards"></div>
+    <div class="note" id="note" hidden></div>
+  </div>
+  <section class="pad" id="detail" hidden></section>
+  <section class="pad">
+    <div style="position:relative">
+      <input id="q" type="search" placeholder="Search files and jump  ( / )" autocomplete="off" aria-label="Search files" role="combobox" aria-expanded="false" aria-controls="results">
+      <ul id="results" role="listbox" hidden></ul>
+    </div>
+    <div style="height:10px"></div>
+    <div class="seg" id="modes" role="group" aria-label="Colour by"></div>
+    <div style="height:10px"></div>
+    <div class="row">
+      <label><input type="checkbox" id="tests" checked> Tests</label>
+      <label><input type="checkbox" id="labels" checked> Labels</label>
+      <label><input type="checkbox" id="halos" checked> Folders</label>
+      <label id="hotWrap" hidden><input type="checkbox" id="heat" checked> Heat</label>
+      <label id="changedWrap" hidden><input type="checkbox" id="changedOnly"> Changed only</label>
+    </div>
+  </section>
+  <section class="pad" id="startSec" hidden><h2>Start here <button class="more" id="tour" style="float:right;padding:0">▶ Tour</button></h2><ul id="start"></ul></section>
+  <section class="pad" id="cycSec" hidden><h2>Circular imports</h2><ul id="cyc"></ul></section>
+  <section class="pad" id="deadSec" hidden><h2>Nothing imports these</h2><ul id="deadList"></ul><div class="sub" id="deadNote" style="margin-top:6px"></div></section>
+  <section class="pad"><h2 id="legendTitle">Folders</h2><ul class="legend" id="legend"></ul></section>
+  <section class="pad" id="pkgSec" hidden><h2>Packages</h2><div id="pkg"></div></section>
+  <footer>
+    Made with <a href="https://github.com/claudeee617-hue/import-atlas" target="_blank" rel="noopener">import-atlas</a>
+    <span class="hintkeys"><kbd>/</kbd> search · <kbd>Esc</kbd> reset · <kbd>?</kbd> shortcuts</span>
+  </footer>
+</aside>
+<main>
+  <canvas id="cv"></canvas>
+  <div id="tip"></div>
+  <div class="diffbanner" id="diffbanner"></div>
+  <div class="topbar">
+    <button class="btn small" id="themeBtn" title="Switch theme (d)">Theme: auto</button>
+    <div class="menuwrap">
+      <button class="btn small" id="exportBtn" aria-expanded="false">Export ▾</button>
+      <div class="menu" id="exportMenu" hidden>
+        <button data-export="png">PNG image</button>
+        <button data-export="svg">SVG (vector)</button>
+        <button data-export="md">Markdown report</button>
+      </div>
+    </div>
+    <button class="btn small" id="helpBtn" title="Keyboard shortcuts (?)">?</button>
+  </div>
+  <canvas id="minimap" width="344" height="248"></canvas>
+  <div class="zoom">
+    <button id="zin" title="Zoom in (+)">+</button>
+    <button id="zout" title="Zoom out (−)">−</button>
+    <button id="zfit" title="Fit everything (0)">⤢</button>
+  </div>
+  <div class="empty" id="empty">No supported source files to draw.<br>import-atlas reads Python, JavaScript/TypeScript, Go, Java, Rust and C/C++.</div>
+  <div class="hint">Scroll to zoom · drag to pan · click a file · Esc to clear</div>
+  <div id="help"><div class="card">
+    <h3>Keyboard shortcuts</h3>
+    <table>
+      <tr><td><kbd>/</kbd></td><td>Search files; <kbd>↑</kbd> <kbd>↓</kbd> pick, <kbd>Enter</kbd> jump</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Clear selection, search and cycle</td></tr>
+      <tr><td><kbd>d</kbd></td><td>Switch theme (auto, light, dark)</td></tr>
+      <tr><td><kbd>f</kbd> or <kbd>0</kbd></td><td>Fit the whole map</td></tr>
+      <tr><td><kbd>+</kbd> / <kbd>−</kbd></td><td>Zoom in / out</td></tr>
+      <tr><td><kbd>e</kbd></td><td>Show the impact of the selected file</td></tr>
+      <tr><td><kbd>t</kbd></td><td>Show or hide test files</td></tr>
+      <tr><td><kbd>h</kbd></td><td>Show or hide the Git heat overlay</td></tr>
+      <tr><td><kbd>s</kbd></td><td>Save the map as a PNG image</td></tr>
+      <tr><td><kbd>?</kbd></td><td>This help</td></tr>
+    </table>
+    <div style="margin-top:14px;text-align:right"><button class="btn" id="helpClose">Close</button></div>
+  </div></div>
+</main>
+<script>
+const D = {"name":"f1b051ba7153bafa8f051781","nodes":[{"p":"import_atlas/__init__.py","l":0,"n":2,"g":0,"t":0,"r":"leaf","k":0.6063,"i":1,"o":0,"c":-1,"x":[],"y":[],"d":3,"z":1,"h":-1,"q":0,"v":0,"ds":""},{"p":"import_atlas/__main__.py","l":0,"n":2,"g":0,"t":0,"r":"entry","k":0.4848,"i":0,"o":1,"c":-1,"x":[],"y":[],"d":0,"z":0,"h":-1,"q":0,"v":0,"ds":""},{"p":"import_atlas/cli.py","l":0,"n":233,"g":0,"t":0,"r":"module","k":1.0,"i":2,"o":7,"c":-1,"x":[],"y":["__future__","argparse","json","os","pathlib","sys","webbrowser"],"d":2,"z":0,"h":-1,"q":0,"v":0,"ds":""},{"p":"import_atlas/config.py","l":0,"n":147,"g":0,"t":0,"r":"leaf","k":0.6063,"i":1,"o":0,"c":-1,"x":[],"y":["__future__","os","tomllib"],"d":3,"z":1,"h":-1,"q":0,"v":0,"ds":""},{"p":"import_atlas/gitinfo.py","l":0,"n":94,"g":0,"t":0,"r":"leaf","k":0.6063,"i":1,"o":0,"c":-1,"x":[],"y":["__future__","io","os","shutil","subprocess","tarfile","tempfile"],"d":3,"z":1,"h":-1,"q":0,"v":0,"ds":""},{"p":"import_atlas/graph.py","l":0,"n":360,"g":0,"t":0,"r":"leaf","k":0.7093,"i":2,"o":0,"c":-1,"x":[],"y":["__future__","collections","posixpath"],"d":3,"z":1,"h":-1,"q":0,"v":0,"ds":""},{"p":"import_atlas/render.py","l":0,"n":13,"g":0,"t":0,"r":"leaf","k":0.7093,"i":2,"o":0,"c":-1,"x":[],"y":["__future__","html","json","pathlib"],"d":3,"z":1,"h":-1,"q":0,"v":0,"ds":""},{"p":"import_atlas/report.py","l":0,"n":123,"g":0,"t":0,"r":"leaf","k":0.6063,"i":1,"o":0,"c":-1,"x":[],"y":["__future__","html"],"d":3,"z":1,"h":-1,"q":0,"v":0,"ds":""},{"p":"import_atlas/scan.py","l":0,"n":698,"g":0,"t":0,"r":"leaf","k":0.7093,"i":2,"o":0,"c":-1,"x":[],"y":["__future__","ast","dataclasses","fnmatch","json","os","posixpath","re","sys"],"d":3,"z":1,"h":-1,"q":0,"v":0,"ds":""},{"p":"tests/test_import_atlas.py","l":0,"n":441,"g":0,"t":1,"r":"entry","k":0.4848,"i":0,"o":4,"c":-1,"x":[],"y":["json","os","re","subprocess","tempfile","unittest"],"d":0,"z":0,"h":-1,"q":0,"v":0,"ds":""},{"p":"vscode-extension/extension.js","l":1,"n":100,"g":0,"t":0,"r":"orphan","k":0.4848,"i":0,"o":0,"c":-1,"x":["vscode"],"y":["child_process","fs","os","path"],"d":0,"z":0,"h":-1,"q":1,"v":0,"ds":""}],"edges":[[1,2],[2,0],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],[9,2],[9,5],[9,6],[9,8]],"groups":[{"name":"(root)","count":11}],"langs":[{"name":"Python","files":10,"loc":2113},{"name":"JavaScript","files":1,"loc":100}],"startHere":[{"i":2,"why":"imported by 2 files"},{"i":5,"why":"imported by 2 files, 3 depend on it in total"},{"i":6,"why":"imported by 2 files, 3 depend on it in total"},{"i":8,"why":"imported by 2 files, 3 depend on it in total"},{"i":0,"why":"imported by 1 file, 3 depend on it in total"},{"i":3,"why":"imported by 1 file, 3 depend on it in total"}],"cycles":[],"cycleBreaks":[],"dead":[{"i":10,"p":"vscode-extension/extension.js"}],"externals":[["vscode",1]],"stdlib":[["__future__",7],["os",6],["json",4],["pathlib",2],["sys",2],["subprocess",2],["tempfile",2],["posixpath",2],["html",2],["re",2],["argparse",1],["webbrowser",1]],"hotspots":{"enabled":false,"max":0,"files":0},"diff":null,"health":{"score":75,"grade":"C"},"summary":{"files":11,"loc":2213,"links":12,"cycles":0,"dead":1,"risky":0,"shown":11,"truncated":false},"config":{"theme":"auto","tests":true,"labels":true,"halos":true,"hotspots":false,"config":""}};
+(function () {
+"use strict";
+const $ = (s) => document.querySelector(s);
+const nodes = D.nodes, edges = D.edges, N = nodes.length;
+const CFG = D.config || {};
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const base = (p) => p.slice(p.lastIndexOf("/") + 1);
+const RISK = ["low", "medium", "high"];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("atlas:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("atlas:" + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// ---------- data structures
+const outs = nodes.map(() => []), ins = nodes.map(() => []);
+for (const [s, t] of edges) { outs[s].push(t); ins[t].push(s); }
+
+const ROLES = {
+  entry:  { label: "Entry point", desc: "nothing imports it" },
+  hub:    { label: "Hub", desc: "imported by many files" },
+  module: { label: "Module", desc: "imports and is imported" },
+  leaf:   { label: "Leaf", desc: "imports nothing here" },
+  orphan: { label: "Isolated", desc: "not linked to anything" },
+};
+const ROLE_ORDER = ["entry", "hub", "module", "leaf", "orphan"];
+const ROLE_HUE = { entry: 145, hub: 24, module: 215, leaf: 275, orphan: 215 };
+
+// ---------- theme
+const darkMQ = matchMedia("(prefers-color-scheme: dark)");
+let theme = CFG.theme === "light" || CFG.theme === "dark" ? CFG.theme : (store.get("theme", "auto"));
+let C = {};
+function readColors() {
+  const s = getComputedStyle(document.documentElement);
+  const g = (n) => s.getPropertyValue(n).trim();
+  C = { bg: g("--bg"), ink: g("--ink"), mute: g("--mute"), edge: g("--edge"), inn: g("--in"),
+        out: g("--out"), bad: g("--bad"), good: g("--good"), warn: g("--warn"), new: g("--new") };
+}
+const dark = () => document.documentElement.getAttribute("data-theme") === "dark";
+function applyTheme(next) {
+  theme = next === "dark" || next === "light" ? next : "auto";
+  const effective = theme === "auto" ? (darkMQ.matches ? "dark" : "light") : theme;
+  document.documentElement.setAttribute("data-theme", effective);
+  $("#themeBtn").textContent = "Theme: " + theme;
+  store.set("theme", theme);
+  readColors(); renderLegend(); renderStaticLists(); renderDetail(); dirty = true;
+}
+const hsl = (h, s, l) => `hsl(${Math.round(h)} ${s}% ${l}%)`;
+function groupColor(g) { return hsl((g * 137.508 + 18) % 360, 62, dark() ? 62 : 46); }
+function langColor(l) { return hsl((l * 83 + 210) % 360, 60, dark() ? 62 : 46); }
+function roleColor(r) {
+  if (r === "orphan") return dark() ? "hsl(215 10% 48%)" : "hsl(215 10% 62%)";
+  return hsl(ROLE_HUE[r], 68, dark() ? 60 : 47);
+}
+function heatColor(h) {
+  if (h < 0) return dark() ? "hsl(215 8% 34%)" : "hsl(215 8% 72%)";
+  return hsl(212 - 212 * (h / 1000), 78, dark() ? 58 : 47);
+}
+function originColor(n) {
+  if (n.t) return hsl(275, 60, dark() ? 62 : 48);
+  if (n.v) return hsl(35, 45, dark() ? 55 : 55);
+  return hsl(145, 50, dark() ? 55 : 40);
+}
+function diffColor(n) {
+  if (n.ds === "a") return C.new;
+  if (n.ds === "m") return C.warn;
+  return dark() ? "hsl(215 8% 38%)" : "hsl(215 8% 74%)";
+}
+
+// ---------- state
+const hasHeat = !!(D.hotspots && D.hotspots.enabled);
+const hasDiff = !!D.diff;
+let mode = store.get("mode", "group");
+if (!["group", "role", "lang", "origin", "heat", "diff"].includes(mode)) mode = "group";
+if (mode === "heat" && !hasHeat) mode = "group";
+if (mode === "diff" && !hasDiff) mode = "group";
+let showTests = CFG.tests !== false, showLabels = CFG.labels !== false;
+let showHalos = CFG.halos !== false, showHeat = true, changedOnly = false;
+let query = "", results = [], resultAt = -1;
+let sel = -1, hover = -1, cyc = -1, loop = [];
+let impact = false, tourTimer = null;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const hiddenGroups = new Set();
+let view = { x: 0, y: 0, k: 1 };
+let dirty = true;
+
+const maxRank = Math.max(0.0001, ...nodes.map((n) => n.k));
+const P = nodes.map((n) => ({ x: 0, y: 0, vx: 0, vy: 0, r: 3 + 11 * Math.sqrt(n.k / maxRank), fixed: false }));
+
+function colorOf(i) {
+  const n = nodes[i];
+  if (mode === "group") return groupColor(n.g);
+  if (mode === "lang") return langColor(n.l);
+  if (mode === "role") return roleColor(n.r);
+  if (mode === "origin") return originColor(n);
+  if (mode === "heat") return heatColor(showHeat && n.h !== undefined ? n.h : -1);
+  return diffColor(n);
+}
+const inDiff = (i) => nodes[i].ds === "a" || nodes[i].ds === "m";
+const isVisible = (i) => {
+  if (!showTests && nodes[i].t) return false;
+  if (hiddenGroups.has(nodes[i].g)) return false;
+  if (changedOnly && hasDiff && !inDiff(i)) return false;
+  return true;
+};
+
+// ---------- focus (what is dimmed)
+function relatedSet() {
+  const s = new Set([sel]);
+  for (const j of outs[sel]) s.add(j);
+  for (const j of ins[sel]) s.add(j);
+  return s;
+}
+function dependents(i) {
+  const seen = new Set([i]), queue = [i];
+  while (queue.length) for (const j of ins[queue.pop()]) if (!seen.has(j)) { seen.add(j); queue.push(j); }
+  return seen;
+}
+let focus = null;
+function computeFocus() {
+  if (changedOnly && hasDiff) focus = null;
+  else if (query.trim()) {
+    const q = query.trim().toLowerCase();
+    focus = new Set();
+    for (let i = 0; i < N; i++) if (nodes[i].p.toLowerCase().includes(q)) focus.add(i);
+  }
+  else if (cyc >= 0) focus = new Set(D.cycles[cyc]);
+  else if (sel >= 0) focus = impact ? dependents(sel) : relatedSet();
+  else focus = null;
+  dirty = true;
+}
+
+// ---------- canvas
+const cv = $("#cv"), ctx = cv.getContext("2d");
+let dpr = 1, W = 0, H = 0;
+function resize() {
+  const r = cv.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; H = r.height;
+  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+  dirty = true;
+}
+const toWorld = (sx, sy) => [(sx - view.x) / view.k, (sy - view.y) / view.k];
+
+function fitView(animate) {
+  if (!N) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < N; i++) {
+    if (!isVisible(i)) continue;
+    const p = P[i];
+    x0 = Math.min(x0, p.x - p.r); y0 = Math.min(y0, p.y - p.r); x1 = Math.max(x1, p.x + p.r); y1 = Math.max(y1, p.y + p.r);
+  }
+  if (!isFinite(x0)) return;
+  const pad = 48, bw = Math.max(40, x1 - x0), bh = Math.max(40, y1 - y0);
+  const k = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh, 1.8);
+  goTo({ k, x: W / 2 - ((x0 + x1) / 2) * k, y: H / 2 - ((y0 + y1) / 2) * k }, animate);
+}
+function zoomBy(f, cx, cy) {
+  const k = Math.min(16, Math.max(0.04, view.k * f));
+  const sx = cx === undefined ? W / 2 : cx, sy = cy === undefined ? H / 2 : cy;
+  const [wx, wy] = toWorld(sx, sy);
+  view = { k, x: sx - wx * k, y: sy - wy * k };
+  anim = null; dirty = true;
+}
+let anim = null;
+function goTo(target, animate) {
+  if (!animate) { view = target; dirty = true; return; }
+  anim = { from: { ...view }, to: target, t0: performance.now(), dur: 380 };
+}
+function stepAnim(now) {
+  if (!anim) return;
+  const t = Math.min(1, (now - anim.t0) / anim.dur), e = 1 - Math.pow(1 - t, 3);
+  view = { x: anim.from.x + (anim.to.x - anim.from.x) * e, y: anim.from.y + (anim.to.y - anim.from.y) * e, k: anim.from.k + (anim.to.k - anim.from.k) * e };
+  dirty = true;
+  if (t >= 1) anim = null;
+}
+
+// ---------- layout (force simulation, vanilla)
+const G = D.groups.length;
+const CELL = 70;
+let alpha = 1;
+function initLayout() {
+  const R0 = 38 * Math.sqrt(G) + 11 * Math.sqrt(N);
+  const anchors = D.groups.map((_, g) => {
+    const a = g * 2.399963, r = R0 * Math.sqrt((g + 0.5) / G);
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+  const seen = new Array(G).fill(0);
+  nodes.forEach((n, i) => {
+    const [ax, ay] = anchors[n.g];
+    const j = seen[n.g]++, spread = 9 * Math.sqrt(D.groups[n.g].count) + 14;
+    const a = j * 2.399963, r = spread * Math.sqrt((j + 0.5) / D.groups[n.g].count);
+    P[i].x = ax + Math.cos(a) * r; P[i].y = ay + Math.sin(a) * r;
+  });
+}
+const deg = nodes.map((n) => Math.max(1, n.i + n.o));
+function tick() {
+  const grid = new Map();
+  for (let i = 0; i < N; i++) {
+    const p = P[i], key = Math.floor(p.x / CELL) * 100003 + Math.floor(p.y / CELL);
+    const cell = grid.get(key);
+    if (cell) cell.push(i); else grid.set(key, [i]);
+  }
+  for (let i = 0; i < N; i++) {
+    const p = P[i], cx = Math.floor(p.x / CELL), cy = Math.floor(p.y / CELL);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const arr = grid.get((cx + dx) * 100003 + (cy + dy));
+      if (!arr) continue;
+      for (const j of arr) {
+        if (j <= i) continue;
+        const q = P[j];
+        let ddx = p.x - q.x, ddy = p.y - q.y, d2 = ddx * ddx + ddy * ddy;
+        if (d2 > CELL * CELL) continue;
+        if (d2 < 0.01) { ddx = Math.random() - 0.5; ddy = Math.random() - 0.5; d2 = ddx * ddx + ddy * ddy + 0.01; }
+        const d = Math.sqrt(d2), minD = p.r + q.r + 5;
+        let f = 380 / d2; if (d < minD) f += (minD - d) * 0.5;
+        f *= alpha;
+        const fx = (ddx / d) * f, fy = (ddy / d) * f;
+        p.vx += fx; p.vy += fy; q.vx -= fx; q.vy -= fy;
+      }
+    }
+  }
+  for (const [s, t] of edges) {
+    const a = P[s], b = P[t];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+    const L = 26 + a.r + b.r, k = (0.07 / Math.sqrt(Math.min(deg[s], deg[t]))) * alpha;
+    const f = (d - L) * k, fx = (dx / d) * f, fy = (dy / d) * f;
+    a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+  }
+  const gx = new Float64Array(G), gy = new Float64Array(G), gc = new Float64Array(G);
+  for (let i = 0; i < N; i++) { const g = nodes[i].g; gx[g] += P[i].x; gy[g] += P[i].y; gc[g]++; }
+  for (let i = 0; i < N; i++) {
+    const p = P[i], g = nodes[i].g;
+    p.vx += (gx[g] / gc[g] - p.x) * 0.02 * alpha - p.x * 0.0035 * alpha;
+    p.vy += (gy[g] / gc[g] - p.y) * 0.02 * alpha - p.y * 0.0035 * alpha;
+    if (p.fixed) { p.vx = 0; p.vy = 0; continue; }
+    p.vx *= 0.8; p.vy *= 0.8;
+    const sp = Math.hypot(p.vx, p.vy); if (sp > 28) { p.vx *= 28 / sp; p.vy *= 28 / sp; }
+    p.x += p.vx; p.y += p.vy;
+  }
+  alpha *= 0.986;
+}
+
+// ---------- drawing
+function arrow(x0, y0, x1, y1, r1, size) {
+  const a = Math.atan2(y1 - y0, x1 - x0), tx = x1 - Math.cos(a) * (r1 + 1), ty = y1 - Math.sin(a) * (r1 + 1);
+  ctx.beginPath(); ctx.moveTo(tx, ty);
+  ctx.lineTo(tx - Math.cos(a - 0.45) * size, ty - Math.sin(a - 0.45) * size);
+  ctx.lineTo(tx - Math.cos(a + 0.45) * size, ty - Math.sin(a + 0.45) * size);
+  ctx.closePath(); ctx.fill();
+}
+function draw() {
+  dirty = false;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  if (!N) return;
+  const glow = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
+  glow.addColorStop(0, dark() ? "rgba(70,100,190,.14)" : "rgba(120,150,255,.09)");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.k, view.k);
+  const k = view.k, lit = (i) => !focus || focus.has(i);
+  const vis = nodes.map((_, i) => isVisible(i));
+  const halos = showHalos && D.groups.length > 1 ? folderHalos(vis) : [];
+  for (const h of halos) {
+    ctx.fillStyle = ctx.strokeStyle = groupColor(h.g); ctx.lineWidth = 1 / k;
+    ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, 6.2832);
+    ctx.globalAlpha = focus ? 0.025 : 0.07; ctx.fill();
+    ctx.globalAlpha = focus ? 0.08 : 0.28; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = C.edge; ctx.lineWidth = 1 / k ** 0.35; ctx.globalAlpha = focus ? 0.35 : 1;
+  ctx.beginPath();
+  for (const [s, t] of edges) {
+    if (!vis[s] || !vis[t]) continue;
+    ctx.moveTo(P[s].x, P[s].y); ctx.lineTo(P[t].x, P[t].y);
+  }
+  ctx.stroke(); ctx.globalAlpha = 1;
+
+  // the full loop of the chosen cycle, with arrows
+  if (cyc >= 0 && loop.length > 1) {
+    ctx.strokeStyle = C.bad; ctx.fillStyle = C.bad; ctx.lineWidth = 2.2 / k;
+    for (let i = 0; i + 1 < loop.length; i++) {
+      const a = P[loop[i]], b = P[loop[i + 1]];
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      arrow(a.x, a.y, b.x, b.y, b.r, 8 / k);
+    }
+  }
+
+  const hl = sel >= 0 ? sel : hover;
+  if (hl >= 0 && vis[hl]) {
+    ctx.lineWidth = 1.7 / k;
+    for (const [list, color, incoming] of [[outs[hl], C.out, false], [ins[hl], C.inn, true]]) {
+      ctx.strokeStyle = color; ctx.fillStyle = color;
+      for (const j of list) {
+        if (!vis[j]) continue;
+        const a = incoming ? P[j] : P[hl], b = incoming ? P[hl] : P[j];
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        arrow(a.x, a.y, b.x, b.y, b.r, 7 / k);
+        if (!reduced) {
+          const t = (performance.now() / 1100) % 1;
+          ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 2.6 / k, 0, 6.2832); ctx.fill();
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < N; i++) {
+    if (!vis[i]) continue;
+    const p = P[i], n = nodes[i], on = lit(i);
+    ctx.globalAlpha = on ? 1 : 0.13;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832);
+    ctx.fillStyle = colorOf(i);
+    if (on && p.r > 7) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = dark() ? 16 : 7; }
+    ctx.fill(); ctx.shadowBlur = 0;
+    if (n.t) { ctx.lineWidth = 1.2 / k; ctx.strokeStyle = C.bg; ctx.stroke(); }
+    if (n.v) { ctx.lineWidth = 1.2 / k; ctx.strokeStyle = C.warn; ctx.setLineDash([2 / k, 2 / k]); ctx.stroke(); ctx.setLineDash([]); }
+    if (n.c >= 0 && on) { ctx.lineWidth = 1.3 / k; ctx.strokeStyle = C.bad; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 1.6 / k, 0, 6.2832); ctx.stroke(); }
+    if (hasDiff && n.ds) {
+      ctx.lineWidth = 2 / k; ctx.strokeStyle = n.ds === "a" ? C.new : C.warn;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3.2 / k, 0, 6.2832); ctx.stroke();
+    }
+    if (i === sel || i === hover) { ctx.lineWidth = 2.4 / k; ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3 / k, 0, 6.2832); ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  if (showLabels) { drawLabels(vis, lit); drawFolderNames(halos); }
+  drawMinimap();
+}
+function folderHalos(vis) {
+  const members = D.groups.map(() => []);
+  for (let i = 0; i < N; i++) if (vis[i]) members[nodes[i].g].push(P[i]);
+  const out = [];
+  members.forEach((list, g) => {
+    if (list.length < 3 || D.groups[g].name === "(root)") return;
+    let x = 0, y = 0;
+    for (const p of list) { x += p.x; y += p.y; }
+    x /= list.length; y /= list.length;
+    const dist = list.map((p) => Math.hypot(p.x - x, p.y - y)).sort((a, b) => a - b);
+    out.push({ g, x, y, r: dist[Math.floor((dist.length - 1) * 0.8)] + 14, n: list.length });
+  });
+  return out;
+}
+function drawFolderNames(halos) {
+  if (focus) return;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "800 13px " + getComputedStyle(document.body).fontFamily;
+  const placed = [];
+  for (const h of halos.slice().sort((a, b) => b.n - a.n)) {
+    if (h.r * view.k < 34) continue;
+    const x = h.x * view.k + view.x, y = (h.y - h.r) * view.k + view.y;
+    const text = D.groups[h.g].name + "/", w = ctx.measureText(text).width / 2 + 4;
+    if (placed.some((q) => Math.abs(q.x - x) < q.w + w && Math.abs(q.y - y) < 16)) continue;
+    placed.push({ x, y, w });
+    ctx.lineWidth = 4; ctx.strokeStyle = C.bg; ctx.strokeText(text, x, y);
+    ctx.fillStyle = groupColor(h.g); ctx.fillText(text, x, y);
+  }
+}
+function drawLabels(vis, lit) {
+  ctx.font = "600 11.5px " + getComputedStyle(document.body).fontFamily;
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  const cand = [];
+  for (let i = 0; i < N; i++) {
+    if (!vis[i]) continue;
+    const p = P[i], sx = p.x * view.k + view.x, sy = p.y * view.k + view.y;
+    if (sx < -40 || sy < -20 || sx > W + 40 || sy > H + 20) continue;
+    const forced = i === sel || i === hover || (sel >= 0 && focus && focus.has(i) && !query) || (query && focus && focus.has(i)) || (cyc >= 0 && focus && focus.has(i));
+    const rr = p.r * view.k;
+    const show = forced || (lit(i) && ((rr >= 11 && view.k > 0.3) || (view.k > 1.5 && rr >= 6.5) || (view.k > 2.6 && rr >= 4.2) || view.k > 4.2));
+    if (show) cand.push({ i, sx, sy, rr, w: i === sel || i === hover ? 3 : forced ? 2 : 1, score: p.r + (forced ? 100 : 0) });
+  }
+  cand.sort((a, b) => b.score - a.score);
+  const placed = [];
+  let count = 0;
+  for (const c of cand) {
+    if (count > 90) break;
+    const text = base(nodes[c.i].p), tw = ctx.measureText(text).width;
+    const box = [c.sx - tw / 2 - 3, c.sy + c.rr + 3, c.sx + tw / 2 + 3, c.sy + c.rr + 17];
+    if (c.w < 3 && placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    placed.push(box); count++;
+    ctx.lineWidth = 4; ctx.strokeStyle = C.bg; ctx.lineJoin = "round";
+    ctx.strokeText(text, c.sx, c.sy + c.rr + 4);
+    ctx.fillStyle = C.ink; ctx.fillText(text, c.sx, c.sy + c.rr + 4);
+  }
+}
+
+// ---------- minimap
+const mini = $("#minimap"), mctx = mini.getContext("2d");
+let bounds = null;
+function computeBounds() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < N; i++) {
+    if (!isVisible(i)) continue;
+    const p = P[i];
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+  }
+  if (!isFinite(x0)) return null;
+  return { x0, y0, x1, y1, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+}
+function drawMinimap() {
+  if (!N || mini.offsetParent === null) return;
+  bounds = computeBounds();
+  if (!bounds) return;
+  const mw = mini.width / 2, mh = mini.height / 2, pad = 8;
+  const s = Math.min((mw - pad * 2) / bounds.w, (mh - pad * 2) / bounds.h);
+  mctx.setTransform(1, 0, 0, 1, 0, 0);
+  mctx.clearRect(0, 0, mini.width, mini.height);
+  mctx.fillStyle = C.bg; mctx.fillRect(0, 0, mini.width, mini.height);
+  const ox = pad + (mw - pad * 2 - bounds.w * s) / 2, oy = pad + (mh - pad * 2 - bounds.h * s) / 2;
+  const mapX = (x) => (ox + (x - bounds.x0) * s) * 2, mapY = (y) => (oy + (y - bounds.y0) * s) * 2;
+  mini._map = { x0: bounds.x0, y0: bounds.y0, s, ox, oy };
+  mctx.globalAlpha = 0.45;
+  for (const [a, b] of edges) {
+    if (!isVisible(a) || !isVisible(b)) continue;
+    mctx.strokeStyle = C.edge; mctx.beginPath();
+    mctx.moveTo(mapX(P[a].x), mapY(P[a].y)); mctx.lineTo(mapX(P[b].x), mapY(P[b].y)); mctx.stroke();
+  }
+  mctx.globalAlpha = 0.9;
+  for (let i = 0; i < N; i++) {
+    if (!isVisible(i)) continue;
+    mctx.fillStyle = colorOf(i);
+    mctx.fillRect(mapX(P[i].x) - 1, mapY(P[i].y) - 1, 2.4, 2.4);
+  }
+  mctx.globalAlpha = 1;
+  const [wx0, wy0] = toWorld(0, 0), [wx1, wy1] = toWorld(W, H);
+  mctx.strokeStyle = C.inn; mctx.lineWidth = 2;
+  mctx.strokeRect(mapX(wx0), mapY(wy0), Math.max(4, (wx1 - wx0) * s * 2), Math.max(4, (wy1 - wy0) * s * 2));
+}
+
+// ---------- interaction
+function hit(sx, sy) {
+  const [wx, wy] = toWorld(sx, sy);
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < N; i++) {
+    if (!isVisible(i)) continue;
+    const p = P[i], d = Math.hypot(p.x - wx, p.y - wy), lim = p.r + 4 / view.k;
+    if (d <= lim && d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+const tip = $("#tip");
+function showTip(i, sx, sy) {
+  const n = nodes[i];
+  const bits = [`${n.n} lines`, esc(D.langs[n.l].name), `imported by ${n.i}`, `imports ${n.o}`];
+  if (n.d) bits.push(`${n.d} depend on it in total`);
+  if (n.c >= 0) bits.push("in a cycle");
+  if (n.q) bits.push("nothing imports it");
+  if (n.h > 0) bits.push(`heat ${Math.round(n.h / 10)}%`);
+  tip.innerHTML = `<b>${esc(n.p)}</b><span>${bits.join(" · ")}</span>`;
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(Math.max(8, sx + 14), W - w - 8) + "px";
+  tip.style.top = Math.min(Math.max(8, sy + 14), H - h - 8) + "px";
+}
+let drag = null;
+cv.addEventListener("pointerdown", (e) => {
+  cv.setPointerCapture(e.pointerId);
+  const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+  const i = hit(sx, sy);
+  drag = { sx, sy, x0: view.x, y0: view.y, node: i, moved: false };
+  if (i >= 0) { P[i].fixed = true; }
+  cv.classList.add("drag"); anim = null;
+  if (tourTimer) stopTour();
+});
+cv.addEventListener("pointermove", (e) => {
+  const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+  if (drag) {
+    const dx = sx - drag.sx, dy = sy - drag.sy;
+    if (Math.hypot(dx, dy) > 4) drag.moved = true;
+    if (drag.node >= 0 && drag.moved) {
+      const [wx, wy] = toWorld(sx, sy); P[drag.node].x = wx; P[drag.node].y = wy; alpha = Math.max(alpha, 0.25);
+    } else if (drag.node < 0) { view.x = drag.x0 + dx; view.y = drag.y0 + dy; }
+    dirty = true; tip.style.display = "none"; return;
+  }
+  const i = hit(sx, sy);
+  if (i !== hover) { hover = i; dirty = true; cv.classList.toggle("pt", i >= 0); }
+  if (i >= 0) showTip(i, sx, sy); else tip.style.display = "none";
+});
+function endDrag() {
+  if (!drag) return;
+  if (drag.node >= 0) P[drag.node].fixed = false;
+  const click = !drag.moved, node = drag.node;
+  drag = null; cv.classList.remove("drag");
+  if (click) { if (node >= 0) select(node, false); else select(-1); }
+}
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+cv.addEventListener("pointerleave", () => { if (!drag) { hover = -1; tip.style.display = "none"; dirty = true; } });
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+function jumpFromMinimap(e) {
+  const m = mini._map;
+  if (!m) return;
+  const r = mini.getBoundingClientRect();
+  const mx = (e.clientX - r.left) * (mini.width / 2) / r.width;
+  const my = (e.clientY - r.top) * (mini.height / 2) / r.height;
+  const wx = m.x0 + (mx - m.ox) / m.s, wy = m.y0 + (my - m.oy) / m.s;
+  view.x = W / 2 - wx * view.k; view.y = H / 2 - wy * view.k;
+  anim = null; dirty = true;
+}
+mini.addEventListener("pointerdown", (e) => {
+  mini.setPointerCapture(e.pointerId);
+  jumpFromMinimap(e);
+  const move = (ev) => jumpFromMinimap(ev);
+  const up = () => { mini.removeEventListener("pointermove", move); mini.removeEventListener("pointerup", up); };
+  mini.addEventListener("pointermove", move);
+  mini.addEventListener("pointerup", up);
+});
+$("#zin").addEventListener("click", () => zoomBy(1.35));
+$("#zout").addEventListener("click", () => zoomBy(1 / 1.35));
+$("#zfit").addEventListener("click", () => fitView(true));
+
+// ---------- sidebar
+const listItem = (i, extra) => `<li><button class="item${extra ? " stack" : ""}" data-i="${i}"><span class="sw" style="background:${colorOf(i)}"></span><span class="body"><span class="mono">${esc(nodes[i].p)}</span>${extra ? `<span class="sub">${esc(extra)}</span>` : ""}</span></button></li>`;
+function bindItems(root) {
+  root.querySelectorAll("button.item[data-i]").forEach((b) => b.addEventListener("click", () => select(+b.dataset.i, true)));
+}
+function renderStatic() {
+  $("#name").textContent = D.name;
+  const s = D.summary, h = D.health || { grade: "?", score: 0 };
+  const chip = $("#healthChip");
+  chip.textContent = h.grade + " " + h.score;
+  chip.className = "grade " + h.grade;
+  chip.title = `Imports health: ${h.grade} (${h.score}/100) — ${s.cycles} cycle(s), ${s.dead || 0} never imported`;
+  $("#stats").textContent = D.langs.map((l) => l.name).join(" · ");
+  const risky = s.risky || 0;
+  $("#cards").innerHTML = [[s.files, "files"], [s.loc, "lines"], [s.links, "links"], [s.cycles, "cycles"]]
+    .map(([v, label]) => `<div class="${label === "cycles" && v ? "bad" : ""}"><b>${v >= 10000 ? Math.round(v / 1000) + "k" : v.toLocaleString()}</b><span>${label}</span></div>`).join("");
+  const notes = [];
+  if (s.truncated) notes.push(s.shown < s.files ? `Showing the ${s.shown.toLocaleString()} most connected of ${s.files.toLocaleString()} files.` : "Some files were skipped because the repo is very large.");
+  if (risky) notes.push(`${risky} high-risk file(s): many files depend on them.`);
+  if (D.hotspots && D.hotspots.enabled) notes.push(`Heat overlay from Git history (${D.hotspots.files} files changed).`);
+  const note = $("#note");
+  if (notes.length) { note.hidden = false; note.innerHTML = notes.map(esc).join("<br>"); }
+  if (D.diff) {
+    const d = D.diff, banner = $("#diffbanner");
+    banner.style.display = "flex";
+    banner.innerHTML = `<b>${esc(d.base)}..${esc(d.head)}</b><span>${d.added.length} added · ${d.changed.length} changed · ${d.removed.length} removed · +${d.edgesAdded}/−${d.edgesRemoved} links</span>`;
+    $("#changedWrap").hidden = false;
+  }
+  if (hasHeat) $("#hotWrap").hidden = false;
+  if (D.startHere.length) {
+    $("#startSec").hidden = false;
+    $("#start").innerHTML = D.startHere.map((x) => listItem(x.i, x.why)).join("");
+    bindItems($("#start"));
+  }
+  if (D.cycles.length) {
+    $("#cycSec").hidden = false;
+    $("#cyc").innerHTML = D.cycles.map((c, ci) => `<li><button class="item" data-c="${ci}"><span class="sw" style="background:var(--bad)"></span><span class="mono">${esc(c.slice(0, 3).map((i) => base(nodes[i].p)).join(" ↔ "))}${c.length > 3 ? ` +${c.length - 3}` : ""}</span><span class="sub">${c.length} files</span></button></li>`).join("");
+    $("#cyc").querySelectorAll("button.item").forEach((b) => b.addEventListener("click", () => toggleCycle(+b.dataset.c)));
+  }
+  if (D.dead && D.dead.length) {
+    $("#deadSec").hidden = false;
+    $("#deadList").innerHTML = D.dead.slice(0, 30).map((d) => listItem(d.i)).join("");
+    bindItems($("#deadList"));
+    $("#deadNote").textContent = D.dead.length > 30 ? `+${D.dead.length - 30} more files nothing imports` : "Dead code, or entry points loaded at runtime.";
+  }
+  if ((D.externals && D.externals.length) || (D.stdlib && D.stdlib.length)) {
+    $("#pkgSec").hidden = false;
+    const chip = (name, count, cls) => `<span class="chip ${cls || ""}">${esc(name)} · ${count}</span>`;
+    $("#pkg").innerHTML =
+      (D.externals && D.externals.length ? `<div style="margin-bottom:6px"><span class="sub">Third-party</span><br>${D.externals.map(([n, c]) => chip(n, c)).join("")}</div>` : "") +
+      (D.stdlib && D.stdlib.length ? `<div><span class="sub">Standard library</span><br>${D.stdlib.map(([n, c]) => chip(n, c)).join("")}</div>` : "");
+  }
+  renderLegend();
+  renderStaticLists();
+}
+function renderStaticLists() {
+  if (D.startHere.length) {
+    $("#start").innerHTML = D.startHere.map((x) => listItem(x.i, x.why)).join("");
+    bindItems($("#start"));
+  }
+  if (D.dead && D.dead.length) { $("#deadList").innerHTML = D.dead.slice(0, 30).map((d) => listItem(d.i)).join(""); bindItems($("#deadList")); }
+  renderDetail();
+}
+function renderModes() {
+  const modes = [["group", "Folder"], ["role", "Role"], ["lang", "Language"], ["origin", "Origin"]];
+  if (hasHeat) modes.push(["heat", "Heat"]);
+  if (hasDiff) modes.push(["diff", "Diff"]);
+  $("#modes").innerHTML = modes.map(([m, label]) => `<button data-m="${m}" aria-pressed="${m === mode}">${label}</button>`).join("");
+}
+function renderLegend() {
+  const ul = $("#legend");
+  let items = [];
+  if (mode === "group" || mode === "diff" || mode === "heat") {
+    if (mode === "group") {
+      $("#legendTitle").textContent = "Folders — click to show or hide";
+      items = D.groups.slice(0, 40).map((g, gi) => ({ key: gi, color: groupColor(gi), label: g.name, count: g.count, hidable: true }));
+    } else if (mode === "heat") {
+      $("#legendTitle").textContent = "Heat: Git commit count";
+      const hs = [];
+      for (let p = 0; p <= 4; p++) hs.push({ color: heatColor(p * 250), label: p === 4 ? "hottest" : `${p * 25}–${(p + 1) * 25}%` });
+      ul.innerHTML = `<li><div style="display:flex;gap:2px;margin:2px 0 6px">${hs.map((h) => `<span style="flex:1;height:12px;border-radius:3px;background:${h.color}" title="${h.label}"></span>`).join("")}</div><div class="sub">cold → hot · change frequency from Git</div></li>`;
+      return;
+    } else {
+      $("#legendTitle").textContent = "Diff vs. base";
+      items = [
+        { color: C.new, label: "Added file", count: (D.diff.added || []).length },
+        { color: C.warn, label: "Changed file", count: (D.diff.changed || []).length },
+        { color: dark() ? "hsl(215 8% 38%)" : "hsl(215 8% 74%)", label: "Unchanged", count: nodes.filter((n) => !n.ds).length },
+      ];
+    }
+  } else if (mode === "lang") {
+    $("#legendTitle").textContent = "Languages";
+    items = D.langs.map((l, li) => ({ key: li, color: langColor(li), label: l.name, count: l.files }));
+  } else if (mode === "role") {
+    $("#legendTitle").textContent = "Roles";
+    const cnt = {}; nodes.forEach((n) => { cnt[n.r] = (cnt[n.r] || 0) + 1; });
+    items = ROLE_ORDER.filter((r) => cnt[r]).map((r) => ({ key: r, color: roleColor(r), label: ROLES[r].label, count: cnt[r], desc: ROLES[r].desc }));
+  } else {
+    $("#legendTitle").textContent = "Origin";
+    const tests = nodes.filter((n) => n.t).length, vend = nodes.filter((n) => n.v).length;
+    items = [
+      { color: originColor({ t: 0, v: 0 }), label: "Your code", count: nodes.length - tests - vend },
+      { color: originColor({ t: 1, v: 0 }), label: "Tests", count: tests },
+      { color: originColor({ t: 0, v: 1 }), label: "Vendored", count: vend },
+    ];
+  }
+  ul.innerHTML = items.map((it) => `<li><button class="item" ${it.hidable ? `data-g="${it.key}" aria-pressed="${!hiddenGroups.has(it.key)}"` : ""} ${it.desc ? `title="${esc(it.desc)}"` : ""}>${it.hidable ? `<span class="caret">${hiddenGroups.has(it.key) ? "▸" : "▾"}</span>` : ""}<span class="sw" style="background:${it.color}"></span><span class="mono">${esc(it.label)}</span>${it.desc ? `<span class="sub">${esc(it.desc)}</span>` : ""}<span class="count">${it.count}</span></button></li>`).join("");
+  ul.querySelectorAll("button[data-g]").forEach((b) => b.addEventListener("click", () => {
+    const g = +b.dataset.g;
+    if (hiddenGroups.has(g)) hiddenGroups.delete(g); else hiddenGroups.add(g);
+    b.setAttribute("aria-pressed", String(!hiddenGroups.has(g)));
+    const caret = b.querySelector(".caret"); if (caret) caret.textContent = hiddenGroups.has(g) ? "▸" : "▾";
+    dirty = true;
+  }));
+}
+function cycleLoop(comp) {
+  const members = new Set(comp);
+  let start = comp[0];
+  for (const i of comp) if (outs[i].filter((j) => members.has(j)).length < outs[start].filter((j) => members.has(j)).length) start = i;
+  const path = [start], used = new Set();
+  let cur = start;
+  for (let guard = 0; guard <= comp.length * 2; guard++) {
+    const next = outs[cur].filter((j) => members.has(j) && !used.has(`${cur}>${j}`));
+    if (!next.length) break;
+    const nx = next[0];
+    used.add(`${cur}>${nx}`);
+    cur = nx; path.push(nx);
+    if (cur === start) break;
+  }
+  return path;
+}
+function renderDetail() {
+  const box = $("#detail");
+  if (sel < 0) { box.hidden = true; return; }
+  const n = nodes[sel];
+  const cap = (list) => {
+    const shown = list.slice(0, 40);
+    return shown.map((i) => listItem(i)).join("") + (list.length > 40 ? `<li><span class="sub">+${list.length - 40} more</span></li>` : "");
+  };
+  const sortByName = (a) => a.slice().sort((x, y) => nodes[x].p.localeCompare(nodes[y].p));
+  const total = dependents(sel).size - 1;
+  const risk = n.z === undefined ? 0 : n.z;
+  box.hidden = false;
+  box.innerHTML = `<button class="close" aria-label="Close details" id="closeDetail">×</button>
+    <h3>${esc(base(n.p))}</h3><div class="path">${esc(n.p)}</div>
+    <div>
+      <span class="chip risk${risk}" title="Risk from how many files depend on it">${RISK[risk]} risk</span>
+      <span class="chip">${esc(D.langs[n.l].name)}</span>
+      <span class="chip">${n.n.toLocaleString()} lines</span>
+      <span class="chip" title="${esc(ROLES[n.r].desc)}">${ROLES[n.r].label}</span>
+      ${n.t ? '<span class="chip">test</span>' : ""}
+      ${n.v ? '<span class="chip warn">vendored</span>' : ""}
+      ${n.q ? '<span class="chip bad" title="Nothing in this folder imports it">never imported</span>' : ""}
+      ${n.c >= 0 ? '<span class="chip bad">in a circular import</span>' : ""}
+      ${n.h > 0 ? `<span class="chip warn">heat ${Math.round(n.h / 10)}%</span>` : ""}
+      ${n.ds ? `<span class="chip ${n.ds === "a" ? "good" : "warn"}">${n.ds === "a" ? "new file" : "changed"}</span>` : ""}
+    </div>
+    <div class="impact"><b>${n.i}</b> file${n.i === 1 ? "" : "s"} import it directly. <b>${total}</b> file${total === 1 ? "" : "s"} depend on it in total (${Math.round(100 * total / Math.max(1, N))}% of this map).</div>
+    ${n.i ? `<button class="btn wide" id="impactBtn" aria-pressed="${impact}">${impact ? "Showing impact" : "Show impact of changing this"}</button>` : ""}
+    ${outs[sel].length ? `<h2 style="margin-top:14px"><span style="color:var(--out)">→</span> Imports (${outs[sel].length})</h2><ul>${cap(sortByName(outs[sel]))}</ul>` : ""}
+    ${ins[sel].length ? `<h2 style="margin-top:14px"><span style="color:var(--in)">←</span> Imported by (${ins[sel].length})</h2><ul>${cap(sortByName(ins[sel]))}</ul>` : ""}
+    ${(n.x && n.x.length) ? `<h2 style="margin-top:14px">Third-party packages</h2><div>${n.x.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
+    ${(n.y && n.y.length) ? `<h2 style="margin-top:14px">Standard library</h2><div>${n.y.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}`;
+  bindItems(box);
+  $("#closeDetail").addEventListener("click", () => select(-1));
+  const ib = $("#impactBtn");
+  if (ib) ib.addEventListener("click", () => { impact = !impact; computeFocus(); renderDetail(); if (impact) fitView(true); });
+}
+function renderCycleDetail(ci) {
+  const box = $("#detail");
+  const comp = D.cycles[ci];
+  const brk = (D.cycleBreaks || []).find((b) => b.c === ci);
+  box.hidden = false;
+  box.innerHTML = `<button class="close" aria-label="Close details" id="closeDetail">×</button>
+    <h3>Circular import ${ci + 1}</h3>
+    <div class="path">${comp.length} files import each other at runtime</div>
+    <div>${comp.slice(0, 40).map((i) => `<span class="chip">${esc(base(nodes[i].p))}</span>`).join("")}${comp.length > 40 ? `<span class="chip">+${comp.length - 40}</span>` : ""}</div>
+    <h2 style="margin-top:14px">Full loop</h2>
+    <div class="mono" style="font-size:12px;color:var(--mute)">${loop.map((i) => esc(base(nodes[i].p))).join(" → ")}</div>
+    ${brk ? `<div class="break"><b>Cut this import:</b><br>${esc(nodes[brk.from].p)}<br>→ ${esc(nodes[brk.to].p)}<br><button class="btn small" id="pickBreak" style="margin-top:6px">Show the edge</button></div>` : `<div class="impact">No single safe cut found. Break the loop by moving shared code into a new module.</div>`}
+    <button class="btn wide" id="cycleMd">Copy these files as a list</button>`;
+  $("#closeDetail").addEventListener("click", () => select(-1));
+  const pb = $("#pickBreak");
+  if (pb) pb.addEventListener("click", () => { select(brk.from, true); scrollToFiles([brk.to]); });
+  $("#cycleMd").addEventListener("click", () => {
+    const text = D.cycles[ci].map((i) => nodes[i].p).join("\n");
+    navigator.clipboard && navigator.clipboard.writeText(text).then(() => { $("#cycleMd").textContent = "Copied"; }, () => {});
+  });
+}
+function scrollToFiles(list) {
+  const ids = new Set(list);
+  focus = ids; dirty = true;
+}
+
+// ---------- actions
+function select(i, center) {
+  sel = i; cyc = -1; loop = []; impact = false;
+  if (i >= 0 && !isVisible(i)) {
+    hiddenGroups.delete(nodes[i].g); showTests = true; $("#tests").checked = true;
+    if (changedOnly) { changedOnly = false; $("#changedOnly").checked = false; }
+    renderLegend();
+  }
+  computeFocus(); renderDetail();
+  if (i >= 0 && center) {
+    const k = Math.max(view.k, 1.1), p = P[i];
+    goTo({ k, x: W / 2 - p.x * k, y: H / 2 - p.y * k }, true);
+  }
+  if (i >= 0) $("#detail").scrollIntoView({ block: "nearest" });
+}
+function stopTour() { clearInterval(tourTimer); tourTimer = null; $("#tour").textContent = "▶ Tour"; }
+function toggleTour() {
+  if (tourTimer) return stopTour();
+  let n = 0;
+  const step = () => {
+    if (n >= D.startHere.length) { stopTour(); select(-1); fitView(true); return; }
+    select(D.startHere[n++].i, true);
+  };
+  $("#tour").textContent = "■ Stop";
+  step(); tourTimer = setInterval(step, 2800);
+}
+$("#tour").addEventListener("click", toggleTour);
+function toggleCycle(ci) {
+  if (cyc === ci) { cyc = -1; loop = []; select(-1); return; }
+  cyc = ci; sel = -1; impact = false; query = ""; $("#q").value = ""; $("#results").hidden = true;
+  loop = cycleLoop(D.cycles[ci]);
+  computeFocus(); renderCycleDetail(ci);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const i of D.cycles[ci]) { const p = P[i]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  const k = Math.min((W - 160) / Math.max(60, x1 - x0), (H - 160) / Math.max(60, y1 - y0), 3);
+  goTo({ k, x: W / 2 - ((x0 + x1) / 2) * k, y: H / 2 - ((y0 + y1) / 2) * k }, true);
+}
+function setMode(next) {
+  mode = next; store.set("mode", mode);
+  document.querySelectorAll("#modes button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.m === mode)));
+  renderLegend(); renderStaticLists(); dirty = true;
+}
+$("#modes").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-m]");
+  if (b) setMode(b.dataset.m);
+});
+$("#tests").checked = showTests;
+$("#labels").checked = showLabels;
+$("#halos").checked = showHalos;
+$("#tests").addEventListener("change", (e) => { showTests = e.target.checked; dirty = true; });
+$("#labels").addEventListener("change", (e) => { showLabels = e.target.checked; dirty = true; });
+$("#halos").addEventListener("change", (e) => { showHalos = e.target.checked; dirty = true; });
+$("#heat").addEventListener("change", (e) => { showHeat = e.target.checked; if (mode === "heat") { renderLegend(); } dirty = true; });
+$("#changedOnly").addEventListener("change", (e) => { changedOnly = e.target.checked; computeFocus(); dirty = true; });
+
+// search with jump-to-file
+const qEl = $("#q"), resEl = $("#results");
+function searchNow() {
+  query = qEl.value;
+  const q = query.trim().toLowerCase();
+  if (q && cyc >= 0) { cyc = -1; loop = []; renderDetail(); }
+  results = [];
+  if (q) {
+    for (let i = 0; i < N; i++) {
+      const p = nodes[i].p.toLowerCase();
+      if (p.includes(q)) results.push({ i, score: (base(p).startsWith(q) ? 0 : 1) * 1000 + p.length });
+    }
+    results.sort((a, b) => a.score - b.score || nodes[a.i].p.localeCompare(nodes[b.i].p));
+    results = results.slice(0, 40);
+  }
+  resultAt = results.length ? 0 : -1;
+  renderResults();
+  computeFocus();
+}
+function renderResults() {
+  if (!query.trim()) { resEl.hidden = true; resEl.innerHTML = ""; qEl.setAttribute("aria-expanded", "false"); return; }
+  resEl.hidden = false; qEl.setAttribute("aria-expanded", "true");
+  if (!results.length) { resEl.innerHTML = `<li style="padding:8px 9px;color:var(--mute);font-size:12px">No file matches “${esc(query.trim())}”</li>`; return; }
+  resEl.innerHTML = results.map((r, ri) => {
+    const n = nodes[r.i];
+    return `<li role="option" aria-selected="${ri === resultAt}"><button data-r="${ri}">
+      <span class="sw" style="background:${colorOf(r.i)}"></span>
+      <span class="mono">${esc(n.p)}</span>
+      <span class="r">${n.i} in${n.c >= 0 ? " · cycle" : ""}</span></button></li>`;
+  }).join("");
+  resEl.querySelectorAll("button[data-r]").forEach((b) => {
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => jumpTo(results[+b.dataset.r].i));
+  });
+  const active = resEl.querySelector(`button[data-r="${resultAt}"]`);
+  if (active) active.parentElement.scrollIntoView({ block: "nearest" });
+}
+function jumpTo(i) {
+  const typed = query;
+  query = ""; qEl.value = ""; resEl.hidden = true; results = [];
+  computeFocus(); select(i, true);
+  if (typed) qEl.blur();
+}
+qEl.addEventListener("input", searchNow);
+qEl.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!results.length) return;
+    e.preventDefault();
+    resultAt = (resultAt + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
+    renderResults();
+  } else if (e.key === "Enter") {
+    if (results.length) { e.preventDefault(); jumpTo(results[Math.max(0, resultAt)].i); }
+  } else if (e.key === "Escape") {
+    e.stopPropagation(); qEl.value = ""; query = ""; results = []; resEl.hidden = true; qEl.blur(); computeFocus();
+  }
+});
+qEl.addEventListener("focus", () => { if (query.trim()) renderResults(); });
+document.addEventListener("click", (e) => { if (!e.target.closest("#q,#results")) resEl.hidden = true; });
+
+// ---------- exports
+function download(name, blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function savePNG() {
+  draw();
+  cv.toBlob((b) => download((D.name || "repo") + "-atlas.png", b));
+}
+function svgText() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const vis = nodes.map((_, i) => isVisible(i));
+  for (let i = 0; i < N; i++) {
+    if (!vis[i]) continue;
+    const p = P[i];
+    x0 = Math.min(x0, p.x - p.r); y0 = Math.min(y0, p.y - p.r);
+    x1 = Math.max(x1, p.x + p.r); y1 = Math.max(y1, p.y + p.r);
+  }
+  if (!isFinite(x0)) return "";
+  const pad = 40, w = Math.ceil(x1 - x0 + pad * 2), h = Math.ceil(y1 - y0 + pad * 2);
+  const X = (x) => (x - x0 + pad).toFixed(1), Y = (y) => (y - y0 + pad).toFixed(1);
+  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
+    `<rect width="${w}" height="${h}" fill="${esc(C.bg)}"/>`,
+    `<g stroke="${esc(C.edge)}" stroke-width="1">`];
+  for (const [a, b] of edges) {
+    if (!vis[a] || !vis[b]) continue;
+    parts.push(`<line x1="${X(P[a].x)}" y1="${Y(P[a].y)}" x2="${X(P[b].x)}" y2="${Y(P[b].y)}"/>`);
+  }
+  parts.push("</g>");
+  for (let i = 0; i < N; i++) {
+    if (!vis[i]) continue;
+    parts.push(`<circle cx="${X(P[i].x)}" cy="${Y(P[i].y)}" r="${P[i].r.toFixed(1)}" fill="${esc(colorOf(i))}"><title>${esc(nodes[i].p)}</title></circle>`);
+  }
+  if (showLabels) {
+    parts.push(`<g font-family="system-ui,sans-serif" font-size="11" fill="${esc(C.ink)}" text-anchor="middle">`);
+    for (let i = 0; i < N; i++) {
+      if (!vis[i] || P[i].r < 5) continue;
+      parts.push(`<text x="${X(P[i].x)}" y="${(Number(Y(P[i].y)) + P[i].r + 12).toFixed(1)}">${esc(base(nodes[i].p))}</text>`);
+    }
+    parts.push("</g>");
+  }
+  parts.push(`<text x="${pad}" y="${h - 12}" font-family="system-ui,sans-serif" font-size="11" fill="${esc(C.mute)}">${esc(D.name)} · made with import-atlas</text>`);
+  parts.push("</svg>");
+  return parts.join("\n");
+}
+function markdownText() {
+  const s = D.summary, h = D.health || { grade: "?", score: 0 };
+  const L = [`# Import map: ${D.name}`, "",
+    `**Imports health: ${h.grade}** (${h.score}/100) · ${s.files} files · ${s.loc} lines · ${s.links} links · ${s.cycles} cycles · ${s.dead || 0} never imported`, ""];
+  if (D.startHere.length) {
+    L.push("## Start here", "");
+    for (const x of D.startHere) L.push(`- \`${nodes[x.i].p}\` — ${x.why}`);
+    L.push("");
+  }
+  if (D.cycles.length) {
+    L.push("## Circular imports", "");
+    D.cycles.forEach((c, ci) => {
+      L.push(`${ci + 1}. ` + c.slice(0, 12).map((i) => "`" + nodes[i].p + "`").join(", ") + (c.length > 12 ? ` _(+${c.length - 12} more)_` : ""));
+      const b = (D.cycleBreaks || []).find((x) => x.c === ci);
+      if (b) L.push(`   - Cut \`${nodes[b.from].p}\` → \`${nodes[b.to].p}\` to break it.`);
+    });
+    L.push("");
+  }
+  if (D.dead && D.dead.length) {
+    L.push(`## Never imported (${D.dead.length})`, "");
+    for (const d of D.dead.slice(0, 40)) L.push(`- \`${d.p}\``);
+    L.push("");
+  }
+  const risky = nodes.filter((n) => n.z === 2).sort((a, b) => (b.d || 0) - (a.d || 0)).slice(0, 10);
+  if (risky.length) {
+    L.push("## Change with care", "", "| File | Direct | All |", "|---|---|---|");
+    for (const n of risky) L.push(`| \`${n.p}\` | ${n.i} | ${n.d || 0} |`);
+    L.push("");
+  }
+  if (hasHeat) {
+    const hot = nodes.filter((n) => n.h > 0).sort((a, b) => b.h - a.h).slice(0, 10);
+    if (hot.length) {
+      L.push("## Git hotspots", "", "| File | Heat |", "|---|---|");
+      for (const n of hot) L.push(`| \`${n.p}\` | ${Math.round(n.h / 10)}% |`);
+      L.push("");
+    }
+  }
+  if (D.diff) {
+    const d = D.diff;
+    L.push(`## Diff ${d.base}..${d.head}`, "", `${d.added.length} added, ${d.changed.length} changed, ${d.removed.length} removed, +${d.edgesAdded}/−${d.edgesRemoved} links`, "");
+    for (const p of d.added.slice(0, 30)) L.push(`- added: \`${p}\``);
+    for (const p of d.changed.slice(0, 30)) L.push(`- changed: \`${p}\``);
+    for (const p of d.removed.slice(0, 30)) L.push(`- removed: \`${p}\``);
+    L.push("");
+  }
+  L.push("Made with [import-atlas](https://github.com/claudeee617-hue/import-atlas).");
+  return L.join("\n");
+}
+$("#exportBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const m = $("#exportMenu");
+  m.hidden = !m.hidden;
+  $("#exportBtn").setAttribute("aria-expanded", String(!m.hidden));
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".menuwrap")) { $("#exportMenu").hidden = true; $("#exportBtn").setAttribute("aria-expanded", "false"); }
+});
+$("#exportMenu").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-export]");
+  if (!b) return;
+  const kind = b.dataset.export;
+  $("#exportMenu").hidden = true;
+  if (kind === "png") savePNG();
+  else if (kind === "svg") download((D.name || "repo") + "-atlas.svg", new Blob([svgText()], { type: "image/svg+xml" }));
+  else download((D.name || "repo") + "-atlas.md", new Blob([markdownText()], { type: "text/markdown" }));
+});
+
+// ---------- theme button, help, zoom keys
+$("#themeBtn").addEventListener("click", () => applyTheme(theme === "auto" ? (dark() ? "light" : "dark") : theme === "dark" ? "light" : "dark"));
+$("#helpBtn").addEventListener("click", () => { $("#help").style.display = "flex"; });
+$("#helpClose").addEventListener("click", () => { $("#help").style.display = "none"; });
+$("#help").addEventListener("click", (e) => { if (e.target.id === "help") $("#help").style.display = "none"; });
+
+addEventListener("keydown", (e) => {
+  const typing = document.activeElement === qEl || (document.activeElement && document.activeElement.tagName === "INPUT");
+  if (e.key === "Escape") {
+    if ($("#help").style.display === "flex") { $("#help").style.display = "none"; return; }
+    stopTour(); query = ""; qEl.value = ""; results = []; resEl.hidden = true; cyc = -1; loop = []; select(-1); qEl.blur();
+  } else if (e.key === "/" && !typing) { e.preventDefault(); qEl.focus(); qEl.select(); }
+  else if (typing) return;
+  else if (e.key === "?") { e.preventDefault(); $("#help").style.display = "flex"; }
+  else if (e.key === "d") applyTheme(theme === "auto" ? "dark" : theme === "dark" ? "light" : "auto");
+  else if (e.key === "0" || e.key === "f") fitView(true);
+  else if (e.key === "+" || e.key === "=") zoomBy(1.35);
+  else if (e.key === "-" || e.key === "_") zoomBy(1 / 1.35);
+  else if (e.key === "e" && sel >= 0) { impact = !impact; computeFocus(); renderDetail(); if (impact) fitView(true); }
+  else if (e.key === "t") { showTests = !showTests; $("#tests").checked = showTests; dirty = true; }
+  else if (e.key === "h" && hasHeat) { showHeat = !showHeat; $("#heat").checked = showHeat; if (mode === "heat") renderLegend(); dirty = true; }
+  else if (e.key === "s") savePNG();
+});
+addEventListener("resize", () => { resize(); });
+darkMQ.addEventListener && darkMQ.addEventListener("change", () => { if (theme === "auto") { applyTheme("auto"); } });
+
+// ---------- boot
+applyTheme(theme);
+renderModes();
+resize(); renderStatic();
+if (!N) { $("#empty").style.display = "flex"; }
+else {
+  initLayout();
+  for (let i = 0; i < 160 && alpha > 0.03; i++) tick();
+  fitView(false);
+}
+function frame(now) {
+  stepAnim(now);
+  if (N && alpha > 0.012) { const steps = N > 900 ? 2 : 3; for (let i = 0; i < steps; i++) tick(); dirty = true; if (alpha <= 0.012) window.__atlasSettled = true; }
+  else window.__atlasSettled = true;
+  if (dirty || (!reduced && (sel >= 0 || hover >= 0 || cyc >= 0))) draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__atlas = { select, fitView, setMode, exportSVG: svgText, exportMarkdown: markdownText, toggleCycle, get alpha() { return alpha; } };
+})();
+</script>
+</body>
+</html>

@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "import-atlas"
-version = "0.3.0"
+version = "0.4.0"
 description = "Turn any codebase into an interactive map of how its files connect. One command, one offline HTML file."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-keywords = ["codebase", "visualization", "dependency-graph", "imports", "architecture", "onboarding", "developer-tools"]
+keywords = ["codebase", "visualization", "dependency-graph", "imports", "architecture", "onboarding", "developer-tools", "circular-imports", "static-analysis"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",

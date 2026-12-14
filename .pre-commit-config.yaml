@@ -1,0 +1,10 @@
+# Used by this repo to test its own hook. Copy the block into your project.
+repos:
+  - repo: local
+    hooks:
+      - id: import-atlas-cycles
+        name: import-atlas - no new circular imports
+        entry: import-atlas . --fail-on-cycles --no-output --quiet
+        language: system
+        pass_filenames: false
+        always_run: true
