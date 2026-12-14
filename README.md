@@ -24,7 +24,7 @@ dependencies, and your code never leaves your machine.
 
 ## What you get
 
-![The map of a demo shop app: five languages, one circular import, four files nothing imports](docs/overview.png)
+![The map of a demo shop app: five languages, one circular import, two files nothing imports](docs/overview.png)
 
 - **A map you can read.** Each dot is a file. Its size is how much the rest of the code
   depends on it, and its colour is its folder, role, language or age of changes.
@@ -85,7 +85,7 @@ It also prints a summary in the terminal:
 
 ```text
 demo-shop: 37 files, 97 lines, 43 links  (Python 15, TypeScript 8, Rust 6, C 4, Java 3, JavaScript 1)
-Imports health: D (64/100)
+Imports health: C (72/100)
 
 Start reading here:
   api/core/types.py  (imported by 2 files, 11 depend on it in total)
@@ -94,11 +94,11 @@ Start reading here:
 
 1 circular import group:
   api/orders/models.py, api/orders/validators.py
-    cut api/orders/models.py -> api/orders/validators.py to break it
+    cut api/orders/validators.py -> api/orders/models.py to break the group
 
-Nothing imports 4 files (dead code or entry points)
+Nothing imports 2 files (dead code or entry points)
   api/legacy/old_sync.py
-  ...
+  web/src/legacy/oldWidget.jsx
 
 Most changed files (Git):
   api/core/db.py  (heat 100%)
