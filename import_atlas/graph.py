@@ -14,6 +14,7 @@ ENTRY_NAMES = {
     "main.py", "__main__.py", "cli.py", "__init__.py", "setup.py", "conftest.py", "manage.py",
     "wsgi.py", "asgi.py", "app.py", "server.py", "run.py", "index.js", "index.ts",
     "index.tsx", "index.jsx", "main.go", "main.rs", "lib.rs", "build.rs",
+    "extension.js", "extension.ts",
 }
 ENTRY_STEMS = {"main", "app", "cli", "server", "index", "run", "manage", "wsgi", "asgi",
                "setup", "conftest", "__main__", "program", "start", "bootstrap", "worker"}
